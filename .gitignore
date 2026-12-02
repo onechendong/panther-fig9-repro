@@ -1,0 +1,11 @@
+# code only: ignore everything, then allow the listed files
+*
+!.gitignore
+!requirements.txt
+!fig9_pilot/
+!fig9_pilot/*.py
+!puma_repro/
+!puma_repro/Dockerfile
+!puma_repro/*.py
+!puma_repro/*.sh
+__pycache__/

@@ -1,0 +1,120 @@
+"""Pilot: VGG-16 / CIFAR-100, plain float SGD vs. bit-sliced weights. Measures time per step.
+
+usage: python pilot.py DATA_DIR|synthetic [--steps N] [--bits float 5 ...] [--crs 64]
+--crs is the interval in training examples (converted to steps with the batch size).
+Assumptions: batch 64, SGD lr 0.05, momentum 0.9, random flip, BatchNorm after each conv.
+Conv/Linear weights are sliced; biases and BatchNorm parameters stay in float.
+"""
+import argparse, json, time
+import torch
+from torch import nn
+from torchvision.datasets import CIFAR100
+from slicing import SlicedWeight
+
+BATCH, LR, MOMENTUM = 64, 0.05, 0.9
+
+
+def vgg16():
+    layers, c = [], 3
+    for v in [64, 64, "M", 128, 128, "M", 256, 256, 256, "M",
+              512, 512, 512, "M", 512, 512, 512, "M"]:
+        if v == "M":
+            layers.append(nn.MaxPool2d(2))
+        else:
+            layers += [nn.Conv2d(c, v, 3, padding=1), nn.BatchNorm2d(v), nn.ReLU()]
+            c = v
+    layers += [nn.Flatten(), nn.Linear(512, 4096), nn.ReLU(),
+               nn.Linear(4096, 4096), nn.ReLU(), nn.Linear(4096, 100)]
+    net = nn.Sequential(*layers)
+    for m in net.modules():
+        if isinstance(m, (nn.Conv2d, nn.Linear)):
+            nn.init.kaiming_normal_(m.weight, nonlinearity="relu")
+            nn.init.zeros_(m.bias)
+    return net
+
+
+def load(root, device):
+    if root == "synthetic":  # random tensors of CIFAR-100 shape: valid for timing only
+        g = torch.Generator().manual_seed(0)
+        x = torch.randn(50000, 3, 32, 32, generator=g)
+        return x.to(device), torch.randint(0, 100, (50000,), generator=g).to(device)
+    d = CIFAR100(root, train=True, download=True)
+    x = torch.from_numpy(d.data).permute(0, 3, 1, 2).float() / 255
+    x = (x - x.mean((0, 2, 3), keepdim=True)) / x.std((0, 2, 3), keepdim=True)
+    return x.to(device), torch.tensor(d.targets).to(device)
+
+
+def run(bits, x, y, steps, crs_examples, device):
+    torch.manual_seed(0)
+    net = vgg16().to(device)
+    params = list(net.parameters())
+    vel = [torch.zeros_like(p) for p in params]
+    sliced = {}
+    if bits != "float":
+        for i, p in enumerate(params):
+            if p.ndim > 1:
+                sliced[i] = SlicedWeight(p.data, int(bits))
+                p.data.copy_(sliced[i].value())
+    crs_every = max(1, crs_examples // BATCH)
+    order = torch.randperm(len(y))
+    losses, top5, crs_times = [], [], []
+    warm = min(10, steps // 5)
+    for step in range(1, steps + 1):
+        if step == warm + 1:
+            torch.mps.synchronize()
+            start = time.time()
+        pos = ((step - 1) * BATCH) % (len(y) - BATCH)
+        idx = order[pos:pos + BATCH].to(device)
+        xb = x[idx]
+        flip = torch.rand(len(idx), device=device) < 0.5
+        xb = torch.where(flip[:, None, None, None], xb.flip(-1), xb)
+        out = net(xb)
+        loss = nn.functional.cross_entropy(out, y[idx])
+        grads = torch.autograd.grad(loss, params)
+        with torch.no_grad():
+            for i, (p, g, v) in enumerate(zip(params, grads, vel)):
+                v.mul_(MOMENTUM).add_(g)
+                if i in sliced:
+                    sliced[i].update(-LR * v)
+                    p.copy_(sliced[i].value())
+                else:
+                    p.add_(v, alpha=-LR)
+            if sliced and step % crs_every == 0:
+                torch.mps.synchronize()
+                t = time.time()
+                for i, sw in sliced.items():
+                    sw.crs()
+                    params[i].copy_(sw.value())
+                torch.mps.synchronize()
+                crs_times.append(time.time() - t)
+        losses.append(loss.detach())
+        top5.append((out.detach().topk(5).indices == y[idx, None]).any(1).float().mean())
+    torch.mps.synchronize()
+    total = time.time() - start
+    n = steps - warm
+    crs_in_window = sum(crs_times[sum(1 for s in range(1, warm + 1) if s % crs_every == 0):])
+    r = dict(bits=bits, steps=steps, crs_every_steps=crs_every if sliced else None,
+             sec_per_step_excl_crs=(total - crs_in_window) / n,
+             sec_per_crs=sorted(crs_times)[len(crs_times) // 2] if crs_times else None,
+             loss_first50=torch.stack(losses[:50]).mean().item(),
+             loss_last50=torch.stack(losses[-50:]).mean().item(),
+             top5_last50=torch.stack(top5[-50:]).mean().item())
+    if sliced:
+        for s in (0, 7):
+            cells = sum(sw.s[s].numel() for sw in sliced.values())
+            r[f"saturated_slice{s}"] = sum(
+                sw.saturated(s).item() * sw.s[s].numel() for sw in sliced.values()) / cells
+    return r
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("data")
+    ap.add_argument("--steps", type=int, default=300)
+    ap.add_argument("--bits", nargs="+", default=["float", "3", "4", "5", "6"])
+    ap.add_argument("--crs", type=int, default=1024)
+    a = ap.parse_args()
+    device = torch.device("mps")
+    x, y = load(a.data, device)
+    for b in a.bits:
+        print(json.dumps(run(b, x, y, a.steps, a.crs, device)), flush=True)
