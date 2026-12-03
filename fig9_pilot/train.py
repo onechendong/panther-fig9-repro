@@ -14,7 +14,7 @@ same inputs as an uninterrupted one. Saturation is sampled every --sample-every 
 import argparse, fcntl, json, os, sys, time
 import torch
 from torch import nn
-from pilot import BATCH, LR, MOMENTUM, vgg16, load
+from pilot import BATCH, MOMENTUM, vgg16, load
 from slicing import SlicedWeight
 
 
@@ -38,7 +38,7 @@ def main():
     ap.add_argument("--bits", required=True, choices=["float", "3", "4", "5", "6"])
     ap.add_argument("--crs", type=int, default=1024, help="interval in training examples")
     ap.add_argument("--steps", type=int, default=80000)
-    ap.add_argument("--lr", type=float, default=LR)
+    ap.add_argument("--lr", type=float, default=0.005, help="chosen by a short float sweep, see PROGRESS.md")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--log-every", type=int, default=1000)
     ap.add_argument("--sample-every", type=int, default=97)
