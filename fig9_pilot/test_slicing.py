@@ -1,5 +1,6 @@
 """Checks: exact integer behaviour on CPU, and identical results on MPS."""
 import torch
+from pilot import pick_device
 from slicing import SlicedWeight, FRAC
 
 torch.manual_seed(0)
@@ -31,12 +32,12 @@ for bits in (3, 4, 5, 6):
     assert sw.s.min() >= sw.lo and sw.s.max() <= sw.hi
     print(f"PASS range {bits}-bit; no CRS: slice0 saturated {sw.saturated(0):.1%}")
 
-# 3. MPS must match CPU bit for bit
-assert torch.backends.mps.is_available()
+# 3. GPU must match CPU bit for bit
+gpu = pick_device().type
 for bits in (3, 4, 5, 6, 24):
     for crs_every in (1, 16, 10 ** 9):
-        a, b = run("cpu", bits, crs_every), run("mps", bits, crs_every)
+        a, b = run("cpu", bits, crs_every), run(gpu, bits, crs_every)
         assert torch.equal(a.s, b.s.cpu()), (bits, crs_every)
         assert torch.equal(a.integer(), b.integer().cpu()), (bits, crs_every)
         assert torch.allclose(a.value(), b.value().cpu()), (bits, crs_every)
-print("PASS MPS identical to CPU")
+print(f"PASS {gpu} identical to CPU")

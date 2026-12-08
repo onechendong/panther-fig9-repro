@@ -14,7 +14,7 @@ same inputs as an uninterrupted one. Saturation is sampled every --sample-every 
 import argparse, fcntl, json, os, sys, time
 import torch
 from torch import nn
-from pilot import BATCH, MOMENTUM, vgg16, load
+from pilot import BATCH, MOMENTUM, vgg16, load, pick_device
 from slicing import SlicedWeight
 
 
@@ -38,8 +38,14 @@ def main():
     ap.add_argument("--bits", required=True, choices=["float", "3", "4", "5", "6"])
     ap.add_argument("--crs", type=int, default=1024, help="interval in training examples")
     ap.add_argument("--steps", type=int, default=80000)
+    ap.add_argument("--frac", type=int, default=16, help="fraction bits of the 32-bit weight (Q16.16)")
+    ap.add_argument("--cell", choices=["signed", "magnitude"], default="magnitude",
+                    help="cell range: two's complement of BITS bits, or BITS bits of magnitude plus sign")
     ap.add_argument("--lr", type=float, default=0.005, help="chosen by a short float sweep, see PROGRESS.md")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--no-bn", action="store_true", help="VGG-16 without BatchNorm")
+    ap.add_argument("--dropout", action="store_true", help="dropout as in geifmany/cifar-vgg")
+    ap.add_argument("--weight-decay", type=float, default=0.0, help="added as wd*w to conv/linear weight gradients")
     ap.add_argument("--log-every", type=int, default=1000)
     ap.add_argument("--sample-every", type=int, default=97)
     ap.add_argument("--stop-after", type=int, help="exit after this step (for testing resume)")
@@ -48,10 +54,16 @@ def main():
     sliced_run = a.bits != "float"
     crs_every = max(1, a.crs // BATCH) if sliced_run else None
     # --steps is not part of the identity, so a finished run can be extended
-    config = dict(data="synthetic" if a.data == "synthetic" else "cifar100", bits=a.bits,
+    config = dict(cell=a.cell if sliced_run else None, frac=a.frac if sliced_run else None, data="synthetic" if a.data == "synthetic" else "cifar100", bits=a.bits,
                   crs_examples=a.crs if sliced_run else None, crs_every_steps=crs_every,
                   batch=BATCH, lr=a.lr, momentum=MOMENTUM, seed=a.seed,
                   log_every=a.log_every, sample_every=a.sample_every)
+    if a.no_bn:  # key only when set, so runs saved without it still resume
+        config["batchnorm"] = False
+    if a.dropout:
+        config["dropout"] = True
+    if a.weight_decay:
+        config["weight_decay"] = a.weight_decay
 
     os.makedirs(a.out, exist_ok=True)
     lock = open(os.path.join(a.out, "lock"), "w")
@@ -91,17 +103,19 @@ def main():
         print(f"nothing to do: checkpoint is at step {start}, target {end}")
         return
 
-    device = torch.device("mps")
+    device = pick_device()
+    name = torch.cuda.get_device_name() if device.type == "cuda" else "mps"
+    print(f"device: {name}, torch {torch.__version__}", file=sys.stderr, flush=True)
     x, y = load(a.data, device)
     torch.manual_seed(a.seed)
-    net = vgg16().to(device)
+    net = vgg16(batchnorm=not a.no_bn, dropout=a.dropout).to(device)
     params = list(net.parameters())
     vel = [torch.zeros_like(p) for p in params]
     sliced = {}
     if sliced_run:
         for i, p in enumerate(params):
             if p.ndim > 1:
-                sliced[i] = SlicedWeight(p.data, int(a.bits))
+                sliced[i] = SlicedWeight(p.data, int(a.bits), a.cell, a.frac)
                 p.data.copy_(sliced[i].value())
     if ck:
         net.load_state_dict(ck["model"])
@@ -134,11 +148,15 @@ def main():
         g = torch.Generator().manual_seed((a.seed + 1) * 10_000_019 + step)
         flip = (torch.rand(len(idx), generator=g) < 0.5).to(device)
         xb = torch.where(flip[:, None, None, None], xb.flip(-1), xb)
+        if a.dropout:  # masks depend only on (seed, step), like data order, so resume stays exact
+            torch.manual_seed((a.seed + 1) * 20_000_003 + step)
         out = net(xb)
         loss = nn.functional.cross_entropy(out, y[idx])
         grads = torch.autograd.grad(loss, params)
         with torch.no_grad():
             for i, (p, gr, v) in enumerate(zip(params, grads, vel)):
+                if a.weight_decay and p.ndim > 1:
+                    gr = gr.add(p, alpha=a.weight_decay)
                 v.mul_(MOMENTUM).add_(gr)
                 if i in sliced:
                     sliced[i].update(-a.lr * v)

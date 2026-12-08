@@ -14,23 +14,40 @@ from slicing import SlicedWeight
 BATCH, LR, MOMENTUM = 64, 0.05, 0.9
 
 
-def vgg16():
+def vgg16(batchnorm=True, dropout=False):
     layers, c = [], 3
-    for v in [64, 64, "M", 128, 128, "M", 256, 256, 256, "M",
-              512, 512, 512, "M", 512, 512, 512, "M"]:
+    cfg = [64, 64, "M", 128, 128, "M", 256, 256, 256, "M", 512, 512, 512, "M", 512, 512, 512, "M"]
+    for v, nxt in zip(cfg, cfg[1:] + [None]):
         if v == "M":
             layers.append(nn.MaxPool2d(2))
         else:
-            layers += [nn.Conv2d(c, v, 3, padding=1), nn.BatchNorm2d(v), nn.ReLU()]
+            layers += [nn.Conv2d(c, v, 3, padding=1)] + ([nn.BatchNorm2d(v)] if batchnorm else []) + [nn.ReLU()]
+            if dropout and nxt != "M":  # rates and placement follow geifmany/cifar-vgg
+                layers.append(nn.Dropout(0.3 if c == 3 else 0.4))
             c = v
-    layers += [nn.Flatten(), nn.Linear(512, 4096), nn.ReLU(),
-               nn.Linear(4096, 4096), nn.ReLU(), nn.Linear(4096, 100)]
+    drop = [nn.Dropout(0.5)] if dropout else []
+    layers += drop + [nn.Flatten(), nn.Linear(512, 4096), nn.ReLU()] + ([nn.Dropout(0.5)] if dropout else [])
+    layers += [nn.Linear(4096, 4096), nn.ReLU()] + ([nn.Dropout(0.5)] if dropout else []) + [nn.Linear(4096, 100)]
     net = nn.Sequential(*layers)
     for m in net.modules():
         if isinstance(m, (nn.Conv2d, nn.Linear)):
             nn.init.kaiming_normal_(m.weight, nonlinearity="relu")
             nn.init.zeros_(m.bias)
     return net
+
+
+def pick_device():
+    """cuda if present, else mps. cuDNN forced deterministic so a resumed run stays bit-exact."""
+    if torch.cuda.is_available():
+        torch.backends.cudnn.deterministic, torch.backends.cudnn.benchmark = True, False
+        return torch.device("cuda")
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    raise SystemExit("no GPU: need cuda or mps")
+
+
+def sync(device):
+    (torch.cuda if device.type == "cuda" else torch.mps).synchronize()
 
 
 def load(root, device):
@@ -61,7 +78,7 @@ def run(bits, x, y, steps, crs_examples, device):
     warm = min(10, steps // 5)
     for step in range(1, steps + 1):
         if step == warm + 1:
-            torch.mps.synchronize()
+            sync(device)
             start = time.time()
         pos = ((step - 1) * BATCH) % (len(y) - BATCH)
         idx = order[pos:pos + BATCH].to(device)
@@ -80,16 +97,16 @@ def run(bits, x, y, steps, crs_examples, device):
                 else:
                     p.add_(v, alpha=-LR)
             if sliced and step % crs_every == 0:
-                torch.mps.synchronize()
+                sync(device)
                 t = time.time()
                 for i, sw in sliced.items():
                     sw.crs()
                     params[i].copy_(sw.value())
-                torch.mps.synchronize()
+                sync(device)
                 crs_times.append(time.time() - t)
         losses.append(loss.detach())
         top5.append((out.detach().topk(5).indices == y[idx, None]).any(1).float().mean())
-    torch.mps.synchronize()
+    sync(device)
     total = time.time() - start
     n = steps - warm
     crs_in_window = sum(crs_times[sum(1 for s in range(1, warm + 1) if s % crs_every == 0):])
@@ -114,7 +131,7 @@ if __name__ == "__main__":
     ap.add_argument("--bits", nargs="+", default=["float", "3", "4", "5", "6"])
     ap.add_argument("--crs", type=int, default=1024)
     a = ap.parse_args()
-    device = torch.device("mps")
+    device = pick_device()
     x, y = load(a.data, device)
     for b in a.bits:
         print(json.dumps(run(b, x, y, a.steps, a.crs, device)), flush=True)

@@ -1,6 +1,6 @@
 """Check that interrupting and resuming train.py gives the same result as running straight through.
 
-Uses synthetic data and needs MPS. usage: python test_resume.py WORK_DIR
+Uses synthetic data and needs a GPU (cuda or mps). usage: python test_resume.py WORK_DIR
 WORK_DIR must not exist yet.
 """
 import json, os, signal, subprocess, sys
