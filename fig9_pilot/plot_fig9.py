@@ -22,6 +22,9 @@ def read(path):
         return None
     with open(path) as f:
         rows = [json.loads(line) for line in f]
+    for x in rows:
+        if "saturated" in x:
+            x["saturated_slice0"], x["saturated_slice7"] = x["saturated"][0], x["saturated"][7]
     return rows or None
 
 

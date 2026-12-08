@@ -32,14 +32,23 @@ class SlicedWeight:
             out.append(r.clamp(self.lo, self.hi).to(torch.int32))
         return torch.stack(out)
 
-    def update(self, delta):
-        """Add a float increment, slice by slice, saturating each slice."""
+    def update(self, delta, measure=False):
+        """Add a float increment, slice by slice, saturating each slice.
+
+        measure: return (lost, intended), summed magnitudes in LSB units; lost = part of the increment clipped away.
+        """
         # largest float32 below 2^31, so the int32 cast cannot overflow
         d = torch.round(delta * (1 << self.frac)).clamp(-2147483520, 2147483520).to(torch.int32)
         sign, mag = torch.sign(d), torch.abs(d)
+        lost = 0.0
         for i in range(N):
             digit = (mag >> (4 * i)) & 15
-            self.s[i] = (self.s[i] + sign * digit).clamp(self.lo, self.hi)
+            raw = self.s[i] + sign * digit
+            self.s[i] = raw.clamp(self.lo, self.hi)
+            if measure:
+                lost = lost + (raw - self.s[i]).abs().float().sum() * 16.0 ** i
+        if measure:
+            return torch.stack([lost, mag.float().sum()])
 
     def integer(self):
         v = torch.zeros(self.s.shape[1:], dtype=torch.int64, device=self.s.device)

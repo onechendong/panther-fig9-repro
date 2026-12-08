@@ -42,6 +42,13 @@ for bits in (4, 5, 6):
     assert not torch.equal(cells, sw.s) and torch.equal(value, sw.integer()), bits
 print("PASS CRS moves carries and keeps the value (4, 5, 6 bits)")
 
+# lost update, from the definition: 15 LSB into an empty 3-bit cell (max 7) loses 8 of 15; a 4-bit cell holds it
+for bits, expected in ((3, 8 / 15), (4, 0.0)):
+    sw = SlicedWeight(torch.zeros(4, 4), bits)
+    lost, intended = sw.update(torch.full((4, 4), -15 / (1 << FRAC)), measure=True).tolist()
+    assert abs(lost / intended - expected) < 1e-6, (bits, lost, intended)
+print("PASS lost-update fraction")
+
 # 3. GPU must match CPU bit for bit
 gpu = pick_device().type
 for bits in (3, 4, 5, 6, 24):

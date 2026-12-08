@@ -15,7 +15,7 @@ import argparse, fcntl, json, os, sys, time
 import torch
 from torch import nn
 from pilot import BATCH, MOMENTUM, vgg16, load, pick_device
-from slicing import SlicedWeight, FRAC
+from slicing import SlicedWeight, FRAC, N
 
 
 def write_atomic(path, obj):
@@ -132,8 +132,8 @@ def main():
     def zeros(n):
         return torch.zeros(n, device=device)
 
-    # window sums: loss, top-1, top-5; saturation of slice 0 and slice 7
-    sums, sat, n_steps, n_sat = zeros(3), zeros(2), 0, 0
+    # window sums: loss, top-1, top-5; saturation per slice; (lost, intended) update magnitude
+    sums, sat, lost, n_steps, n_sat = zeros(3), zeros(N), zeros(2), 0, 0
     t0 = time.time()
     for step in range(start + 1, end + 1):
         e, k = divmod(step - 1, per_epoch)
@@ -151,21 +151,24 @@ def main():
         out = net(xb)
         loss = nn.functional.cross_entropy(out, y[idx])
         grads = torch.autograd.grad(loss, params)
+        # also sample the last step of a window, so every window has a sample
+        sample = step % a.sample_every == 0 or step % window == 0 or step == end
         with torch.no_grad():
             for i, (p, gr, v) in enumerate(zip(params, grads, vel)):
                 if a.weight_decay and p.ndim > 1:
                     gr = gr.add(p, alpha=a.weight_decay)
                 v.mul_(MOMENTUM).add_(gr)
                 if i in sliced:
-                    sliced[i].update(-a.lr * v)
+                    clipped = sliced[i].update(-a.lr * v, measure=sample)
+                    if sample:
+                        lost += clipped
                     p.copy_(sliced[i].value())
                 else:
                     p.add_(v, alpha=-a.lr)
-            # also sample the last step of a window, so every window has a sample
-            if sliced and (step % a.sample_every == 0 or step % window == 0 or step == end):
-                for j, s in enumerate((0, 7)):
+            if sliced and sample:
+                for s in range(N):
                     for sw in sliced.values():
-                        sat[j] += sw.saturated(s) * (sw.s[s].numel() / cells)
+                        sat[s] += sw.saturated(s) * (sw.s[s].numel() / cells)
                 n_sat += 1
             if sliced and step % crs_every == 0:
                 for i, sw in sliced.items():
@@ -181,8 +184,8 @@ def main():
             m = (sums / n_steps).tolist()
             row = dict(step=step, window=n_steps, loss=m[0], top1=m[1], top5=m[2])
             if sliced:
-                s0, s7 = (sat / n_sat).tolist()
-                row.update(saturated_slice0=s0, saturated_slice7=s7, saturation_samples=n_sat)
+                row.update(saturated=(sat / n_sat).tolist(), saturation_samples=n_sat,
+                           lost_update=(lost[0] / lost[1].clamp(min=1)).item())
             state = dict(step=step, model={k: cpu(v) for k, v in net.state_dict().items()},
                          velocity=[cpu(v) for v in vel],
                          # cells have at most 6 bits, so int8 holds them
@@ -193,7 +196,7 @@ def main():
                 f.write(json.dumps(row) + "\n")
             write_atomic(ckpt_path, state)
             print(json.dumps(row), flush=True)
-            sums, sat, n_steps, n_sat = zeros(3), zeros(2), 0, 0
+            sums, sat, lost, n_steps, n_sat = zeros(3), zeros(N), zeros(2), 0, 0
             t0 = time.time()
 
 
