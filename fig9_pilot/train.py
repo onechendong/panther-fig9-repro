@@ -15,7 +15,7 @@ import argparse, fcntl, json, os, sys, time
 import torch
 from torch import nn
 from pilot import BATCH, MOMENTUM, vgg16, load, pick_device
-from slicing import SlicedWeight
+from slicing import SlicedWeight, FRAC
 
 
 def write_atomic(path, obj):
@@ -38,9 +38,7 @@ def main():
     ap.add_argument("--bits", required=True, choices=["float", "3", "4", "5", "6"])
     ap.add_argument("--crs", type=int, default=1024, help="interval in training examples")
     ap.add_argument("--steps", type=int, default=80000)
-    ap.add_argument("--frac", type=int, default=16, help="fraction bits of the 32-bit weight (Q16.16)")
-    ap.add_argument("--cell", choices=["signed", "magnitude"], default="magnitude",
-                    help="cell range: two's complement of BITS bits, or BITS bits of magnitude plus sign")
+    ap.add_argument("--frac", type=int, default=FRAC, help="fraction bits of the 32-bit weight")
     ap.add_argument("--lr", type=float, default=0.005, help="chosen by a short float sweep, see PROGRESS.md")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--no-bn", action="store_true", help="VGG-16 without BatchNorm")
@@ -54,7 +52,7 @@ def main():
     sliced_run = a.bits != "float"
     crs_every = max(1, a.crs // BATCH) if sliced_run else None
     # --steps is not part of the identity, so a finished run can be extended
-    config = dict(cell=a.cell if sliced_run else None, frac=a.frac if sliced_run else None, data="synthetic" if a.data == "synthetic" else "cifar100", bits=a.bits,
+    config = dict(frac=a.frac if sliced_run else None, data="synthetic" if a.data == "synthetic" else "cifar100", bits=a.bits,
                   crs_examples=a.crs if sliced_run else None, crs_every_steps=crs_every,
                   batch=BATCH, lr=a.lr, momentum=MOMENTUM, seed=a.seed,
                   log_every=a.log_every, sample_every=a.sample_every)
@@ -115,7 +113,7 @@ def main():
     if sliced_run:
         for i, p in enumerate(params):
             if p.ndim > 1:
-                sliced[i] = SlicedWeight(p.data, int(a.bits), a.cell, a.frac)
+                sliced[i] = SlicedWeight(p.data, int(a.bits), a.frac)
                 p.data.copy_(sliced[i].value())
     if ck:
         net.load_state_dict(ck["model"])

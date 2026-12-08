@@ -32,6 +32,16 @@ for bits in (3, 4, 5, 6):
     assert sw.s.min() >= sw.lo and sw.s.max() <= sw.hi
     print(f"PASS range {bits}-bit; no CRS: slice0 saturated {sw.saturated(0):.1%}")
 
+# CRS must do work: a cell wider than a digit holds carries, CRS moves them up and keeps the value
+for bits in (4, 5, 6):
+    sw = SlicedWeight(w, bits)
+    for _ in range(3):
+        sw.update(torch.full_like(w, 3 / (1 << FRAC)))
+    cells, value = sw.s.clone(), sw.integer()
+    sw.crs()
+    assert not torch.equal(cells, sw.s) and torch.equal(value, sw.integer()), bits
+print("PASS CRS moves carries and keeps the value (4, 5, 6 bits)")
+
 # 3. GPU must match CPU bit for bit
 gpu = pick_device().type
 for bits in (3, 4, 5, 6, 24):
