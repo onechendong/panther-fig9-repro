@@ -7,6 +7,8 @@ RUN_DIR/checkpoint.pt   latest state, written at every log line
 import fcntl, json, os, sys
 import torch
 
+MEASUREMENT_ONLY = {"sample_every"}  # affects what is logged, not the training, so it may differ on resume
+
 
 def write_atomic(path, obj):
     tmp = path + ".tmp"
@@ -33,8 +35,9 @@ def open_run(out, config):
     if os.path.exists(cfg_path):
         with open(cfg_path) as f:
             old = json.load(f)
-        if old != config:
-            diff = {k: (old.get(k), v) for k, v in config.items() if old.get(k) != v}
+        same = lambda c: {k: v for k, v in c.items() if k not in MEASUREMENT_ONLY}
+        if same(old) != same(config):
+            diff = {k: (old.get(k), v) for k, v in same(config).items() if same(old).get(k) != v}
             sys.exit(f"settings differ from {cfg_path} (saved, requested): {diff}")
     else:
         with open(cfg_path, "w") as f:
