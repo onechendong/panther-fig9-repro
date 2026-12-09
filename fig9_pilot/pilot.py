@@ -14,7 +14,32 @@ from slicing import SlicedWeight
 BATCH, LR, MOMENTUM = 64, 0.05, 0.9
 
 
-def vgg16(batchnorm=True, dropout=False):
+def fixed16(x):
+    """16-bit fixed point, one power-of-two scale per tensor chosen so the largest magnitude fits in int16."""
+    scale = torch.exp2(14 - torch.floor(torch.log2(x.detach().abs().max().clamp(min=1e-30))))
+    return torch.round(x * scale).clamp(-32768, 32767) / scale
+
+
+class Fixed16(torch.autograd.Function):
+    """Quantize the value forward and the error backward."""
+    @staticmethod
+    def forward(ctx, x):
+        return fixed16(x)
+
+    @staticmethod
+    def backward(ctx, g):
+        return fixed16(g)
+
+
+def use_fixed16_io(net):
+    """16-bit inputs and outputs (and errors) of every matrix operation; weight gradients stay unquantized (32-bit outer product)."""
+    for m in net.modules():
+        if isinstance(m, (nn.Conv2d, nn.Linear)):
+            m.register_forward_pre_hook(lambda _, args: (Fixed16.apply(args[0]),))
+            m.register_forward_hook(lambda _, args, out: Fixed16.apply(out))
+
+
+def vgg16(batchnorm=True, dropout=False, init_std=None):
     layers, c = [], 3
     cfg = [64, 64, "M", 128, 128, "M", 256, 256, 256, "M", 512, 512, 512, "M", 512, 512, 512, "M"]
     for v, nxt in zip(cfg, cfg[1:] + [None]):
@@ -31,7 +56,10 @@ def vgg16(batchnorm=True, dropout=False):
     net = nn.Sequential(*layers)
     for m in net.modules():
         if isinstance(m, (nn.Conv2d, nn.Linear)):
-            nn.init.kaiming_normal_(m.weight, nonlinearity="relu")
+            if init_std is None:
+                nn.init.kaiming_normal_(m.weight, nonlinearity="relu")
+            else:
+                nn.init.normal_(m.weight, std=init_std)
             nn.init.zeros_(m.bias)
     return net
 

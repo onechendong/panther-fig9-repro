@@ -1,6 +1,6 @@
 """Checks: exact integer behaviour on CPU, and identical results on MPS."""
 import torch
-from pilot import pick_device
+from pilot import pick_device, Fixed16
 from slicing import SlicedWeight, FRAC
 
 torch.manual_seed(0)
@@ -48,6 +48,14 @@ for bits, expected in ((3, 8 / 15), (4, 0.0)):
     lost, intended = sw.update(torch.full((4, 4), -15 / (1 << FRAC)), measure=True).tolist()
     assert abs(lost / intended - expected) < 1e-6, (bits, lost, intended)
 print("PASS lost-update fraction")
+
+# 16-bit I/O, by hand: max 1.0 -> scale 2^14, so 0.3 -> 4915/16384 and 1e-6 -> 0; errors are quantized the same way
+x = torch.tensor([1.0, -0.3, 1e-6], requires_grad=True)
+y = Fixed16.apply(x)
+y.backward(torch.tensor([1.0, -0.3, 1e-6]))
+expected = torch.tensor([1.0, -4915 / 16384, 0.0])
+assert torch.equal(y.detach(), expected) and torch.equal(x.grad, expected), (y, x.grad)
+print("PASS 16-bit fixed point forward and backward")
 
 # 3. GPU must match CPU bit for bit
 gpu = pick_device().type

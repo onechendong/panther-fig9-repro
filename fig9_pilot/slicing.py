@@ -40,15 +40,19 @@ class SlicedWeight:
         # largest float32 below 2^31, so the int32 cast cannot overflow
         d = torch.round(delta * (1 << self.frac)).clamp(-2147483520, 2147483520).to(torch.int32)
         sign, mag = torch.sign(d), torch.abs(d)
-        lost = 0.0
-        for i in range(N):
-            digit = (mag >> (4 * i)) & 15
-            raw = self.s[i] + sign * digit
+        return self.add((sign * ((mag >> (4 * i)) & 15) for i in range(N)), measure)
+
+    def add(self, increments, measure=False):
+        """Add N per-slice integer increments, saturating each slice; measure as in update()."""
+        lost = intended = 0.0
+        for i, inc in enumerate(increments):
+            raw = self.s[i] + inc
             self.s[i] = raw.clamp(self.lo, self.hi)
             if measure:
                 lost = lost + (raw - self.s[i]).abs().float().sum() * 16.0 ** i
+                intended = intended + inc.abs().float().sum() * 16.0 ** i
         if measure:
-            return torch.stack([lost, mag.float().sum()])
+            return torch.stack([lost, intended])
 
     def integer(self):
         v = torch.zeros(self.s.shape[1:], dtype=torch.int64, device=self.s.device)
