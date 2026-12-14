@@ -63,7 +63,7 @@ def main():
         net.load_state_dict(ck["model"])
         opt.load_state_dict(ck["optimizer"])
         for f, (step_size, s) in zip(filters, ck["slices"]):
-            f.step, f.s = step_size.to(device), s.to(device).to(torch.int32)
+            f.step, f.s = step_size.to(device), s.to(device).to(torch.int8)
         del ck
         print(f"resumed from step {start}", flush=True)
 

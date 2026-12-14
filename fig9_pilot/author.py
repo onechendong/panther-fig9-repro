@@ -19,11 +19,16 @@ class GradientFilter:
         self.half = self.top - self.offset  # largest |v| whose balanced digits fit in N digits
         self.lo, self.hi = -(1 << bits - 1), (1 << bits - 1) - 1
         self.step = torch.ones((), device=w.device)
-        self.s = torch.zeros((N, *w.shape), dtype=torch.int32, device=w.device)
+        # int8 cells: s in [-32, 31] (6-bit) or a CRS digit <= 15, |inc| <= 15 -> every intermediate |x| <= 78; the 16/32-bit value exists only in `out`
+        self.s = torch.zeros((N, *w.shape), dtype=torch.int8, device=w.device)
         self.crs(w)
 
     def _digits(self, v):
-        return torch.stack([(v >> self.digit * i) & ((1 << self.digit) - 1) for i in range(N)])
+        """N int8 digits of non-negative v, one slice at a time (no N-sized int64 temporary)."""
+        d = torch.empty((N, *v.shape), dtype=torch.int8, device=v.device)
+        for i in range(N):
+            d[i] = (v >> self.digit * i) & ((1 << self.digit) - 1)
+        return d
 
     def crs(self, w):
         low, high = w.detach().min(), w.detach().max()
@@ -32,20 +37,27 @@ class GradientFilter:
         if self.balanced:
             self.step = (high - low) / (2 * self.half)
             v = torch.round((w.detach() - (low + high) / 2) / self.step).to(torch.int64).clamp(-self.half, self.half)
-            self.s = (self._digits(v + self.offset) - (1 << self.digit - 1)).to(torch.int32)
+            self.s = self._digits(v + self.offset) - (1 << self.digit - 1)
             return
         self.step = (high - low) / self.top
         v = torch.round((w.detach() - low) / self.step).to(torch.int64).clamp(0, self.top)  # clamp after the cast: float32 rounds 2^32 - 1 up to 2^32
-        self.s = self._digits(v).to(torch.int32)
+        self.s = self._digits(v)
 
     def apply(self, g, measure=False):
         """Accumulate g, return the part the slices accepted. measure: also (lost, intended) in step units."""
         mag = torch.round(g.abs() / self.step).to(torch.int64).clamp(max=self.top)
-        inc = self._digits(mag).to(torch.int32) * torch.where(g >= 0, 1, -1)
-        new = (self.s + inc).clamp(self.lo, self.hi)
+        if self.digit == 2:  # top = 2^16 - 1: shifts in int32 halve the traffic; digit 4 needs 32 unsigned bits
+            mag = mag.to(torch.int32)
+        inc = self._digits(mag)
+        inc = torch.where(g >= 0, inc, -inc)  # where, not * sign: a scalar sign tensor promotes everything to int64
+        new = (self.s + inc).clamp_(self.lo, self.hi)
         taken = new - self.s
         self.s = new
-        out = sum(taken[i].to(torch.int64) << self.digit * i for i in range(N)).float() * self.step
+        wide = torch.int32 if self.digit == 2 else torch.int64
+        acc = taken[0].to(wide)
+        for i in range(1, N):
+            acc += taken[i].to(wide) << self.digit * i
+        out = acc.float() * self.step  # integer sum is exact, so the float is the same whatever the width
         if not measure:
             return out, None
         lost = sum((inc[i] - taken[i]).abs().float().sum() * float(1 << self.digit) ** i for i in range(N))
