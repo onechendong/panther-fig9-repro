@@ -3,7 +3,7 @@
 usage: python colab_batch.py REPO DATA LOCAL DRIVE [--steps N] [--log-every N] RUN...
 RUN = b<bits>_crs<examples>, e.g. b4_crs1024. LOCAL/<run> is the training dir; DRIVE/<run> holds config, log and latest checkpoint.
 On start each run is restored from DRIVE when LOCAL lacks it; a run whose Drive log reached N steps is skipped. DRIVE/status.txt: one line per event.
-Copy order: checkpoint, then log -> the Drive log is never behind the Drive checkpoint (resume trims lines newer than it).
+The Drive log is never behind the Drive checkpoint (see mirror); resume trims log lines newer than the checkpoint.
 """
 import argparse, json, os, shutil, subprocess, sys, time
 
@@ -20,10 +20,13 @@ def last_step(log):
 
 
 def mirror(src, dst):
-    for name in ("config.json", "checkpoint.pt", "log.jsonl"):  # order matters, see docstring
-        if os.path.exists(os.path.join(src, name)):
-            shutil.copyfile(os.path.join(src, name), os.path.join(dst, name + ".tmp"))
-            os.replace(os.path.join(dst, name + ".tmp"), os.path.join(dst, name))
+    # copy checkpoint before log (log copy >= checkpoint copy, the trainer appends the log first), then swap in log before
+    # checkpoint: an interruption anywhere leaves the Drive log ahead of or equal to the Drive checkpoint, never behind
+    names = [n for n in ("config.json", "checkpoint.pt", "log.jsonl") if os.path.exists(os.path.join(src, n))]
+    for n in names:
+        shutil.copyfile(os.path.join(src, n), os.path.join(dst, n + ".tmp"))
+    for n in sorted(names, key=lambda n: n == "checkpoint.pt"):
+        os.replace(os.path.join(dst, n + ".tmp"), os.path.join(dst, n))
 
 
 def main():
