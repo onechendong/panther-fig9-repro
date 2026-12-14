@@ -46,9 +46,9 @@ class GradientFilter:
     def apply(self, g, measure=False):
         """Accumulate g, return the part the slices accepted. measure: also (lost, intended) in step units."""
         mag = torch.round(g.abs() / self.step).to(torch.int64).clamp(max=self.top)
-        if self.digit == 2:  # top = 2^16 - 1: shifts in int32 halve the traffic; digit 4 needs 32 unsigned bits
-            mag = mag.to(torch.int32)
-        inc = self._digits(mag)
+        # digit 2: top = 2^16 - 1, shifts in int32 halve the traffic; digit 4 needs 32 unsigned bits.
+        # mag itself stays int64 for the measure sum: NaN casts to INT64_MIN on x86 (0 on ARM), and int32 would wrap it
+        inc = self._digits(mag.to(torch.int32) if self.digit == 2 else mag)
         inc = torch.where(g >= 0, inc, -inc)  # where, not * sign: a scalar sign tensor promotes everything to int64
         new = (self.s + inc).clamp_(self.lo, self.hi)
         taken = new - self.s
