@@ -1,0 +1,86 @@
+"""Run Fig. 9 configs one after another on a Colab host, mirroring each run to Drive so a recycled runtime resumes.
+
+usage: python colab_batch.py REPO DATA LOCAL DRIVE [--steps N] [--log-every N] RUN...
+RUN = b<bits>_crs<examples>, e.g. b4_crs1024. LOCAL/<run> is the training dir; DRIVE/<run> holds config, log and latest checkpoint.
+On start each run is restored from DRIVE when LOCAL lacks it; a run whose Drive log reached N steps is skipped. DRIVE/status.txt: one line per event.
+Copy order: checkpoint, then log -> the Drive log is never behind the Drive checkpoint (resume trims lines newer than it).
+"""
+import argparse, json, os, shutil, subprocess, sys, time
+
+
+def last_step(log):
+    step = 0
+    if os.path.exists(log):
+        for line in open(log):
+            try:
+                step = max(step, json.loads(line)["step"])
+            except (ValueError, KeyError):
+                pass
+    return step
+
+
+def mirror(src, dst):
+    for name in ("config.json", "checkpoint.pt", "log.jsonl"):  # order matters, see docstring
+        if os.path.exists(os.path.join(src, name)):
+            shutil.copyfile(os.path.join(src, name), os.path.join(dst, name + ".tmp"))
+            os.replace(os.path.join(dst, name + ".tmp"), os.path.join(dst, name))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("repo"), ap.add_argument("data"), ap.add_argument("local"), ap.add_argument("drive")
+    ap.add_argument("--steps", type=int, default=78200)
+    ap.add_argument("--log-every", type=int, default=500)
+    ap.add_argument("runs", nargs="+")
+    a = ap.parse_args()
+    a.repo, a.local, a.drive = map(os.path.abspath, (a.repo, a.local, a.drive))  # training runs with cwd = repo/fig9_pilot
+    if a.data != "synthetic":
+        a.data = os.path.abspath(a.data)
+    os.makedirs(a.local, exist_ok=True)
+    status = os.path.join(a.drive, "status.txt")
+
+    def note(msg):
+        line = f"{time.strftime('%m-%d %H:%M:%S')} {msg}"
+        print(line, flush=True)
+        with open(status, "a") as f:
+            f.write(line + "\n")
+
+    os.makedirs(a.drive, exist_ok=True)
+    for run in a.runs:
+        bits, crs = run[1:].split("_crs")
+        local, drive = os.path.join(a.local, run), os.path.join(a.drive, run)
+        os.makedirs(drive, exist_ok=True)
+        if last_step(os.path.join(drive, "log.jsonl")) >= a.steps:
+            note(f"{run} already done")
+            continue
+        if not os.path.exists(os.path.join(local, "checkpoint.pt")) and os.path.exists(os.path.join(drive, "checkpoint.pt")):
+            os.makedirs(local, exist_ok=True)
+            for name in ("config.json", "checkpoint.pt", "log.jsonl"):
+                if os.path.exists(os.path.join(drive, name)):
+                    shutil.copyfile(os.path.join(drive, name), os.path.join(local, name))
+            note(f"{run} restored from Drive at step {last_step(os.path.join(local, 'log.jsonl'))}")
+        note(f"{run} start")
+        out = open(os.path.join(a.local, run + ".out"), "a")
+        p = subprocess.Popen([sys.executable, "train_author.py", a.data, "--bits", bits, "--crs", crs, "--steps", str(a.steps),
+                              "--out", local, "--log-every", str(a.log_every)],
+                             cwd=os.path.join(a.repo, "fig9_pilot"), stdout=out, stderr=subprocess.STDOUT)
+        ckpt, seen = os.path.join(local, "checkpoint.pt"), None
+        while True:
+            done = p.poll() is not None
+            m = os.path.getmtime(ckpt) if os.path.exists(ckpt) else None
+            if m != seen:
+                seen = m
+                mirror(local, drive)
+                note(f"{run} step {last_step(os.path.join(drive, 'log.jsonl'))}")
+            if done:
+                break
+            time.sleep(15)
+        if p.returncode != 0:
+            note(f"{run} FAILED exit {p.returncode}, see {out.name}; batch stopped")
+            sys.exit(1)
+        note(f"{run} done")
+    note("batch done")
+
+
+if __name__ == "__main__":
+    main()
