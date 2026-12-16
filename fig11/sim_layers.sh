@@ -10,10 +10,10 @@ step() { echo "=== $1 ($(date -u +%H:%M:%S))"; }
 bash "$(dirname "$0")/toolchain.sh"
 OUT=/content/drive/MyDrive/panther_runs/fig11
 export SAVE_ONE="$(cd "$(dirname "$0")" && pwd)/save_one.sh"
-# name in out batch; largest first so the longest sim starts first
-NETS="vD15:4096:4096:1 vAb2:4608:512:2 vD16:4096:100:1 vBb2:2304:256:2 vGb2:1152:256:2 mL1:1024:256:1 vL4b2:1152:128:2 vL4b1:1152:128:1
+# name in out batch (override with env NETS); largest first so the longest sim starts first. vD16w 4096x128 brackets Dense16 4096x100 with convF 4096x10 (same 32 crossbars)
+NETS="${NETS:-vD15:4096:4096:1 vAb2:4608:512:2 vD16:4096:100:1 vBb2:2304:256:2 vGb2:1152:256:2 mL1:1024:256:1 vL4b2:1152:128:2 vL4b1:1152:128:1
 mL3:512:512:1 mL2:256:512:1 vL3b4:576:128:4 vL3b2:576:128:2 vL3b1:576:128:1 vL2b2:576:64:2 vL2b1:576:64:1 vL2cb2:288:64:2 vL2cb1:288:64:1
-mL4:512:10:1 vL1b16:27:64:16 vL1b4:27:64:4 vL1b2:27:64:2 vL1b1:27:64:1"
+mL4:512:10:1 vL1b16:27:64:16 vL1b4:27:64:4 vL1b2:27:64:2 vL1b1:27:64:1 vD16w:4096:128:1}"
 B=/content/ps1906/benchmarks/panther_benchmarks
 step compile+convert
 cd /content/pc/test
