@@ -9,3 +9,7 @@
 !puma_repro/*.py
 !puma_repro/*.sh
 __pycache__/
+!colab_resume.sh
+!fig11/
+!fig11/*.sh
+!fig11/*.py
