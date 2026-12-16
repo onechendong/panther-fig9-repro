@@ -9,7 +9,7 @@ import torch
 from torch import nn
 from author import N, GradientFilter, vgg16, load
 from pilot import BATCH, pick_device
-from run_dir import open_run, write_atomic, cpu
+from run_dir import open_run, record_env, write_atomic, cpu
 
 LR = 1e-4
 BIG = 65504  # the original statistic divides by tf.size as float16: tensors with more cells per slice count as 0 (inferred, see PROGRESS.md)
@@ -47,6 +47,7 @@ def main():
         return
 
     device = pick_device()
+    record_env(a.out, start, device)
     name = torch.cuda.get_device_name() if device.type == "cuda" else "mps"
     print(f"device: {name}, torch {torch.__version__}", file=sys.stderr, flush=True)
     x, y = load(a.data, device)

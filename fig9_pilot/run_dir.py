@@ -3,8 +3,10 @@
 RUN_DIR/config.json     settings; a resume with different settings is refused
 RUN_DIR/log.jsonl       one line per log window
 RUN_DIR/checkpoint.pt   latest state, written at every log line
+RUN_DIR/env.jsonl       one line per process start: host versions + numeric settings in force (a resume may land on another host)
 """
-import fcntl, json, os, sys
+import fcntl, json, os, platform, subprocess, sys, time
+import numpy
 import torch
 
 MEASUREMENT_ONLY = {"sample_every"}  # affects what is logged, not the training, so it may differ on resume
@@ -21,6 +23,30 @@ def write_atomic(path, obj):
 
 def cpu(t):
     return t.detach().to("cpu").clone()
+
+
+def _cmd(*args):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=30).stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def record_env(out, start, device):
+    """Append this process's environment to RUN_DIR/env.jsonl. Call after the device is picked: flags are read as set, not as defaults."""
+    env = dict(utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), start_step=start,
+               commit=_cmd("git", "-C", os.path.dirname(os.path.abspath(__file__)), "describe", "--always", "--dirty"),
+               python=platform.python_version(), os=platform.platform(), cpu=platform.processor() or platform.machine(),
+               torch=torch.__version__, numpy=numpy.__version__, device=device.type)
+    if device.type == "cuda":
+        p = torch.cuda.get_device_properties(device)
+        env.update(gpu=p.name, capability=list(torch.cuda.get_device_capability(device)), gpu_mem_gib=round(p.total_memory / 2**30, 1),
+                   driver=_cmd("nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"),
+                   cuda=torch.version.cuda, cudnn=torch.backends.cudnn.version(),
+                   tf32_matmul=torch.backends.cuda.matmul.allow_tf32, tf32_cudnn=torch.backends.cudnn.allow_tf32,
+                   cudnn_deterministic=torch.backends.cudnn.deterministic, cudnn_benchmark=torch.backends.cudnn.benchmark)
+    with open(os.path.join(out, "env.jsonl"), "a") as f:
+        f.write(json.dumps(env) + "\n")
 
 
 def open_run(out, config):

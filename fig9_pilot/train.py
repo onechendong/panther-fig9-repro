@@ -15,7 +15,7 @@ from torch import nn
 from pilot import BATCH, MOMENTUM, vgg16, load, pick_device, use_fixed16_io
 from slicing import SlicedWeight, FRAC, N
 from opa import weight_increments
-from run_dir import open_run, write_atomic, cpu
+from run_dir import open_run, record_env, write_atomic, cpu
 
 
 def main():
@@ -69,6 +69,7 @@ def main():
         return
 
     device = pick_device()
+    record_env(a.out, start, device)
     name = torch.cuda.get_device_name() if device.type == "cuda" else "mps"
     print(f"device: {name}, torch {torch.__version__}", file=sys.stderr, flush=True)
     x, y = load(a.data, device)
