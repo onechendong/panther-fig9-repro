@@ -4,6 +4,7 @@ usage: python colab_batch.py REPO DATA LOCAL DRIVE [--steps N] [--log-every N] R
 RUN = b<bits>_crs<examples>, e.g. b4_crs1024. LOCAL/<run> is the training dir; DRIVE/<run> holds RUN_FILES (config, env, log, latest checkpoint).
 On start each run is restored from DRIVE when LOCAL lacks it; a run whose Drive log reached N steps is skipped. DRIVE/status.txt: one line per event.
 The Drive log is never behind the Drive checkpoint (see mirror); resume trims log lines newer than the checkpoint.
+Log and status go to Drive every log, the checkpoint every --ckpt-every steps: a recycled runtime loses < that many steps.
 """
 import argparse, json, os, shutil, subprocess, sys, time
 
@@ -22,10 +23,10 @@ def last_step(log):
     return step
 
 
-def mirror(src, dst):
+def mirror(src, dst, checkpoint=True):
     # copy checkpoint before log (log copy >= checkpoint copy, the trainer appends the log first), then swap in log before
     # checkpoint: an interruption anywhere leaves the Drive log ahead of or equal to the Drive checkpoint, never behind
-    names = [n for n in RUN_FILES if os.path.exists(os.path.join(src, n))]
+    names = [n for n in RUN_FILES if os.path.exists(os.path.join(src, n)) and (checkpoint or n != "checkpoint.pt")]
     for n in names:
         shutil.copyfile(os.path.join(src, n), os.path.join(dst, n + ".tmp"))
     for n in sorted(names, key=lambda n: n == "checkpoint.pt"):
@@ -37,6 +38,9 @@ def main():
     ap.add_argument("repo"), ap.add_argument("data"), ap.add_argument("local"), ap.add_argument("drive")
     ap.add_argument("--steps", type=int, default=78200)
     ap.add_argument("--log-every", type=int, default=500)
+    ap.add_argument("--ckpt-every", type=int, default=5000,
+                    help="mirror the checkpoint to Drive every N steps (and at run end); log and status every log. "
+                         "Every log = ~680 MB per ~48 s on L4 -> hit the Drive upload rate limit after ~15 h")
     ap.add_argument("runs", nargs="+")
     a = ap.parse_args()
     a.repo, a.local, a.drive = map(os.path.abspath, (a.repo, a.local, a.drive))  # training runs with cwd = repo/fig9_pilot
@@ -76,7 +80,8 @@ def main():
             m = os.path.getmtime(ckpt) if os.path.exists(ckpt) else None
             if m != seen:
                 seen = m
-                mirror(local, drive)
+                step = last_step(os.path.join(local, "log.jsonl"))
+                mirror(local, drive, checkpoint=done or step % a.ckpt_every == 0 or step >= a.steps)
                 note(f"{run} step {last_step(os.path.join(drive, 'log.jsonl'))}")
             if done:
                 break
