@@ -1,11 +1,12 @@
 """Fig. 9 layout from the run logs: columns = CRS interval, rows = saturation of Slice 0,
 saturation of Slice 7, Top-5 training accuracy; one line per bits-per-slice.
 
-usage: python plot_fig9.py RUNS_DIR OUT.png
-Reads RUNS_DIR/b{bits}_crs{crs}/log.jsonl (and RUNS_DIR/float/log.jsonl as a dashed line
-in the accuracy row). Runs that do not exist yet are skipped.
+usage: python plot_fig9.py RUNS_DIR OUT.png [--float RUN_DIR] [--author DIR]
+Reads RUNS_DIR/b{bits}_crs{crs}/log.jsonl (solid) and the float run's log.jsonl (gray dashed, accuracy row). Runs that do not exist yet are skipped.
+Saturation = the authors' statistic (saturated_author: tensors > 65,504 elements count 0, as in their float16 tf.size) when logged, else all tensors.
+--author DIR: overlay the authors' per-step logs (puma-tensorflow 9ff475e, DIR/crsfreq_{1,16,64,782}/{bits}bits_slice_*_sample_full.log), 500-step means, thin dotted.
 """
-import json, os, sys
+import argparse, json, os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -23,17 +24,33 @@ def read(path):
     with open(path) as f:
         rows = [json.loads(line) for line in f]
     for x in rows:
-        if "saturated" in x:
-            x["saturated_slice0"], x["saturated_slice7"] = x["saturated"][0], x["saturated"][7]
+        sat = x.get("saturated_author", x.get("saturated"))
+        if sat:
+            x["saturated_slice0"], x["saturated_slice7"] = sat[0], sat[7]
     return rows or None
 
 
-def main(runs, out):
+AUTHOR_FILE = {"saturated_slice0": "parallel_write_saturation_slice0", "saturated_slice7": "parallel_write_saturation_slice7", "top5": "train_accuracy_top_5"}
+WINDOW = 500
+
+
+def read_author(adir, bits, crs, key):
+    """authors' per-step log -> (steps, 500-step means) as fractions; None if missing. Files hold fractions 0-1."""
+    path = os.path.join(adir, f"crsfreq_{crs // 64}", f"{bits}bits_slice_{AUTHOR_FILE[key]}_sample_full.log")
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        v = [float(line) for line in f if line.strip()]
+    n = len(v) // WINDOW
+    return [(i + 1) * WINDOW for i in range(n)], [sum(v[i * WINDOW:(i + 1) * WINDOW]) / WINDOW for i in range(n)]
+
+
+def main(runs, out, float_dir=None, adir=None):
     fig, axes = plt.subplots(3, 4, figsize=(15, 8), sharex=True, squeeze=False)
     rows = [("saturated_slice0", "% saturated cells\nin Slice 0", None),
             ("saturated_slice7", "% saturated cells\nin Slice 7", None),
             ("top5", "Top-5 training\naccuracy", (0, 1))]
-    float_rows = read(os.path.join(runs, "float", "log.jsonl"))
+    float_rows = read(os.path.join(float_dir or os.path.join(runs, "float"), "log.jsonl"))
     found = 0
     top = []  # y-axis maximum per row for the saturation rows
     for key, _, ylim in rows:
@@ -50,6 +67,9 @@ def main(runs, out):
                 found += 1 if r == 0 else 0
                 ax.plot([x["step"] for x in d], [x[key] for x in d], color=COLORS[bits],
                         lw=1.8, label=f"{bits} bits")
+                au = read_author(adir, bits, crs, key) if adir else None
+                if au:
+                    ax.plot(*au, color=INK, lw=0.7, ls=":", label="authors (9ff475e)")
             if key == "top5" and float_rows:
                 ax.plot([x["step"] for x in float_rows], [x[key] for x in float_rows],
                         color=MUTED, lw=1.2, ls="--", label="float baseline")
@@ -70,7 +90,7 @@ def main(runs, out):
     for ax in axes.flat:
         for h, l in zip(*ax.get_legend_handles_labels()):
             handles.setdefault(l, h)
-    order = [f"{b} bits" for b in BITS] + ["float baseline"]
+    order = [f"{b} bits" for b in BITS] + ["float baseline", "authors (9ff475e)"]
     keep = [l for l in order if l in handles]
     if keep:
         fig.legend([handles[l] for l in keep], keep, loc="upper center", ncol=len(keep),
@@ -81,6 +101,9 @@ def main(runs, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    main(*sys.argv[1:])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("runs"), ap.add_argument("out")
+    ap.add_argument("--float", dest="float_dir")
+    ap.add_argument("--author")
+    a = ap.parse_args()
+    main(a.runs, a.out, a.float_dir, a.author)
