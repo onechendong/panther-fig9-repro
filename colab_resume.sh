@@ -1,8 +1,8 @@
 # Start or resume all Colab jobs on an L4 runtime after drive.mount (cell: from google.colab import drive; drive.mount('/content/drive')).
 # Run: !git clone -q https://github.com/onechendong/panther-repro /content/panther-repro; bash /content/panther-repro/colab_resume.sh
 # Returns at once; jobs run detached (setsid, stdin /dev/null), so a cell interrupt or a closed tab does not kill them. Safe to rerun: a live job is not started twice.
-# Fig. 9 batch 2: colab_batch restores each run from Drive (checkpoint every 5000 steps) and skips runs already done.
-# Fig. 11 extra layers: fig11/sim_layers.sh rebuilds the toolchain (~10 min) and skips sims already saved in Drive.
+# Fig. 9 batch 3: colab_batch restores each run from Drive (checkpoint every 5000 steps) and skips runs already done.
+# Fig. 11 sims are complete; to rerun missing ones: setsid nohup bash $R/fig11/sim_layers.sh (skips sims already saved in Drive).
 set -e
 cd /content
 D=/content/drive/MyDrive/panther_runs
