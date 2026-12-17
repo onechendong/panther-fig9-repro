@@ -1,10 +1,11 @@
 """Fig. 9 layout from the run logs: columns = CRS interval, rows = saturation of Slice 0,
 saturation of Slice 7, Top-5 training accuracy; one line per bits-per-slice.
 
-usage: python plot_fig9.py RUNS_DIR OUT.png [--float RUN_DIR] [--author DIR]
+usage: python plot_fig9.py RUNS_DIR OUT.png [--float RUN_DIR] [--author DIR] [--paper JSON]
 Reads RUNS_DIR/b{bits}_crs{crs}/log.jsonl (solid) and the float run's log.jsonl (gray dashed, accuracy row). Runs that do not exist yet are skipped.
 Saturation = the authors' statistic (saturated_author: tensors > 65,504 elements count 0, as in their float16 tf.size) when logged, else all tensors.
 --author DIR: overlay the authors' per-step logs (puma-tensorflow 9ff475e, DIR/crsfreq_{1,16,64,782}/{bits}bits_slice_*_sample_full.log), 500-step means, thin dotted.
+--paper JSON: overlay the paper's Fig. 9 curves digitized by digitize_fig9.py, thin dashed; gaps where a later series hides one in the paper image.
 """
 import argparse, json, os
 import matplotlib
@@ -45,7 +46,8 @@ def read_author(adir, bits, crs, key):
     return [(i + 1) * WINDOW for i in range(n)], [sum(v[i * WINDOW:(i + 1) * WINDOW]) / WINDOW for i in range(n)]
 
 
-def main(runs, out, float_dir=None, adir=None):
+def main(runs, out, float_dir=None, adir=None, paper=None):
+    paper = json.load(open(paper)) if paper else {}
     fig, axes = plt.subplots(3, 4, figsize=(15, 8), sharex=True, squeeze=False)
     rows = [("saturated_slice0", "% saturated cells\nin Slice 0", None),
             ("saturated_slice7", "% saturated cells\nin Slice 7", None),
@@ -70,6 +72,10 @@ def main(runs, out, float_dir=None, adir=None):
                 au = read_author(adir, bits, crs, key) if adir else None
                 if au:
                     ax.plot(*au, color=INK, lw=0.7, ls=":", label="authors (9ff475e)")
+                pp = paper.get(f"{bits}_{crs}_{key}")
+                if pp and any(v is not None for _, v in pp):
+                    ax.plot([s for s, _ in pp], [float("nan") if v is None else v for _, v in pp], color=INK, lw=0.8, ls=(0, (3, 2)),
+                            label="paper Fig. 9 (digitized)")
             if key == "top5" and float_rows:
                 ax.plot([x["step"] for x in float_rows], [x[key] for x in float_rows],
                         color=MUTED, lw=1.2, ls="--", label="float baseline")
@@ -90,7 +96,7 @@ def main(runs, out, float_dir=None, adir=None):
     for ax in axes.flat:
         for h, l in zip(*ax.get_legend_handles_labels()):
             handles.setdefault(l, h)
-    order = [f"{b} bits" for b in BITS] + ["float baseline", "authors (9ff475e)"]
+    order = [f"{b} bits" for b in BITS] + ["float baseline", "authors (9ff475e)", "paper Fig. 9 (digitized)"]
     keep = [l for l in order if l in handles]
     if keep:
         fig.legend([handles[l] for l in keep], keep, loc="upper center", ncol=len(keep),
@@ -105,5 +111,6 @@ if __name__ == "__main__":
     ap.add_argument("runs"), ap.add_argument("out")
     ap.add_argument("--float", dest="float_dir")
     ap.add_argument("--author")
+    ap.add_argument("--paper")
     a = ap.parse_args()
-    main(a.runs, a.out, a.float_dir, a.author)
+    main(a.runs, a.out, a.float_dir, a.author, a.paper)
