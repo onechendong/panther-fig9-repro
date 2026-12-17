@@ -14,11 +14,7 @@ git -C $R log --oneline -1
 [ -d data/cifar-100-python ] || { mkdir -p data && cp $D/data/cifar-100-python.tar.gz data/ && tar -xzf data/cifar-100-python.tar.gz -C data; }
 if pgrep -f "fig9_pilot/colab_batch.py" >/dev/null; then echo "batch already running"; else
   setsid nohup python3 $R/fig9_pilot/colab_batch.py $R /content/data /content/runs $D --ckpt-every 5000 \
-    b3_crs4096 b6_crs4096 b3_crs50048 b6_crs50048 >>/content/batch2.out 2>&1 </dev/null &
+    b4_crs50048_s1 b4_crs50048_s2 b5_crs1024_writes >>/content/batch3.out 2>&1 </dev/null &
   echo "batch launched pid $!"
 fi
-if pgrep -f "fig11/sim_layers.sh|fig11_layers.sh" >/dev/null; then echo "fig11 layers already running"; else
-  setsid nohup bash $R/fig11/sim_layers.sh >>/content/fig11_layers.log 2>&1 </dev/null &
-  echo "fig11 layers launched pid $!"
-fi
-sleep 20; tail -3 $D/status.txt; tail -2 /content/fig11_layers.log
+sleep 20; tail -3 $D/status.txt
