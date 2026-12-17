@@ -1,6 +1,7 @@
 # code only: ignore everything, then allow the listed files
 *
 !.gitignore
+!README.md
 !requirements.txt
 !fig9_pilot/
 !fig9_pilot/*.py
