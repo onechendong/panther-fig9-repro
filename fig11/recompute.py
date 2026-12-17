@@ -67,6 +67,7 @@ def quantities(c, m, e, leak=True):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--json", help="write Fig. 11 bars here: per layer, per bar, segments in units of the PANTHER total (plot.py)")
     ap.add_argument("--no-leakage", action="store_true", help="dynamic energy only (leakage scales with simulated time x tiles, e.g. 66 tiles for Dense15)")
     ap.add_argument("--root", default=next(iter(glob.glob(os.path.expanduser("~/Library/CloudStorage/GoogleDrive-*/*/panther_runs/fig11"))), None))
     a = ap.parse_args()
@@ -169,6 +170,19 @@ def main():
         print(f"{r['label']:11s} " + " ".join(f"{p[s] / p['total'] * 100:5.1f}" for s in SEGS)
               + f" | {r['m']['digital104']['total'] / p['total']:6.2f} {r['m']['cmosOP']['total'] / p['total']:6.3f} {r['blocks'] * x / p['total']:7.2f}")
     print("\n" + PAPER)
+    if a.json:
+        def segs(q, P, opa_scale=1.0, rw=0.0):
+            return dict(Other=q["Other"] / P, OPA=q["OPA"] * opa_scale / P, MTVM=q["MTVM"] / P, MVM=q["MVM"] / P, RW=rw / P)
+        out = dict(leakage=not a.no_leakage, rw_per_block_J=x, rows=[])
+        for r in table:
+            P, m = r["p"]["total"], r["m"]
+            bars = {"Base (digital)": segs(m["digital104"], P), "Base (mvm)": segs(m["cmosOP"], P, rw=r["blocks"] * x)}
+            if not r["fc"] or r["g"] in ("D14", "D15", "D16"):
+                bars["Base (opa/mvm)"] = segs(m["cmosOP"], P, 35.10 / 37.28, r["blocks"] * x)
+            bars["Our Design"] = segs(r["p"], P)
+            out["rows"].append(dict(label=r["label"], net="MLP" if r["g"].startswith("mL") else "Vgg16", P=r["P"], bars=bars))
+        json.dump(out, open(a.json, "w"), indent=1)
+        print(f"wrote {a.json}")
 
 
 if __name__ == "__main__":
