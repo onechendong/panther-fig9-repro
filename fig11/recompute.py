@@ -9,7 +9,8 @@ Conv layer of Table 4 = per-image work at P = E x F output positions = linear mo
 Base_mvm hypothesis H(S, f): cmosOP(P) + per weight update serial read + write of every weight crossbar,
   crossbars = blocks x S, blocks = ceil(in/128) x ceil(out/128), cost per crossbar = (xbar_rd + xbar_wr) x f; f = 1 (constants as shipped), 32 (undo the /32 in xbar_rd_pow).
 Base_opa/mvm hypothesis: Base_mvm with the cmosOP OPA segment scaled 35.10 / 37.28 (paper 7.3: ReRAM MVM vs CMOS OPA per 128 ops).
-Hold-outs, not used to pick H: Fig. 12 batch 64 (RW / 64), batch 1024 (~1.18x), time vs Base_digital 7.16x.
+RW constant: one value per 128x128 block, fitted only to the read/write (blue) segments of the paper's Fig. 12 Base (mvm) bars (batch 64 -> RW / 64).
+Hold-outs, not used in the fit: every other Fig. 12 segment and total, Fig. 11 text ranges (SGD, batch 1), batch 1024 (~1.18x), time vs Base_digital 7.16x.
 """
 import argparse, glob, json, math, os
 
@@ -40,7 +41,15 @@ ROWS = [("MLP L1", "mL1", 1, 1), ("MLP L2", "mL2", 1, 1), ("MLP L3", "mL3", 1, 1
         ("Conv1", "L1", 1024, 0), ("Conv2 C=32", "L2c", 256, 0), ("Conv2 C=64", "L2", 256, 0), ("Conv3", "L3", 256, 0),
         ("Conv4", "L4", 64, 0), ("Conv5", "G", 64, 0), ("Conv7", "B", 16, 0), ("Conv10", "A", 4, 0), ("Conv11", "A", 4, 0),
         ("Conv13", "A", 1, 0), ("Dense14", "D14", 1, 1), ("Dense15", "D15", 1, 1), ("Dense16", "D16", 1, 1)]
+# First layer of each net: no error to propagate to the input -> no MTVM in training (paper Fig. 12 draws no MTVM there).
+# The authors' single-layer benchmarks always run the MTVM, so its segment is removed here; its buffer traffic stays in Other (inferred).
+FIRST_LAYER = {"mL1", "L1"}
 CFGS = ("panther", "digital", "digital104", "cmosOP")
+# ROWS label -> paper Fig. 12 group label (digitize_fig12.py); Conv2 C=64 is not in the paper
+FIG12_LABEL = {"MLP L1": "MLP L1", "MLP L2": "MLP L2", "MLP L3": "MLP L3", "MLP L4": "MLP L4", "Conv1": "VGG L1", "Conv2 C=32": "VGG L2",
+               "Conv3": "VGG L3", "Conv4": "VGG L4", "Conv5": "VGG L5", "Conv7": "VGG L7", "Conv10": "VGG L10", "Conv11": "VGG L11",
+               "Conv13": "VGG L13", "Dense14": "VGG L14", "Dense15": "VGG L15", "Dense16": "VGG L16"}
+RW_MIN = 0.1  # read/write segments below ~3.5 px are dominated by the +-0.5 px boundary error
 PAPER = "paper: Base_digital 7.01-8.02x; Base_mvm FC 31.03-54.21x, conv 1.47-31.56x (later conv larger); Fig. 12 b64 FC 1.61-2.16x, conv 1.18-1.63x (mvm) 1.22-2.45x (opa/mvm); b1024 ~1.18x; time 7.16x"
 
 
@@ -69,7 +78,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json", help="write Fig. 11 bars here: per layer, per bar, segments in units of the PANTHER total (plot.py)")
     ap.add_argument("--no-leakage", action="store_true", help="dynamic energy only (leakage scales with simulated time x tiles, e.g. 66 tiles for Dense15)")
-    ap.add_argument("--root", default=next(iter(glob.glob(os.path.expanduser("~/Library/CloudStorage/GoogleDrive-*/*/panther_runs/fig11"))), None))
+    ap.add_argument("--fig12", default="data/fig11/paper_fig12_digitized.json", help="paper Fig. 12 bars digitized by digitize_fig12.py; Base (mvm) read/write segments fit the RW constant")
+    ap.add_argument("--root",default=next(iter(glob.glob(os.path.expanduser("~/Library/CloudStorage/GoogleDrive-*/*/panther_runs/fig11"))), None))
     a = ap.parse_args()
     raw = {}
     for d in sorted(glob.glob(os.path.join(a.root, "*-*"))):
@@ -134,6 +144,8 @@ def main():
     table = []
     for label, g, P, fc in ROWS:
         m = {c: model(g, c, P) for c in CFGS}
+        if g in FIRST_LAYER:
+            m = {c: dict(v, MTVM=0.0, total=v["total"] - v["MTVM"]) for c, v in m.items()}
         p = m["panther"]
         rw = {h: blocks[g] * h[0] * h[1] * rw1 for h in H}
         opamvm = m["cmosOP"]["total"] - m["cmosOP"]["OPA"] * (1 - 35.10 / 37.28)
@@ -144,19 +156,23 @@ def main():
         p, m = r["p"]["total"], r["m"]
         print(f"{r['label']:11s} {r['P']:5d} {r['blocks']:4d} | {m['digital']['total'] / p:5.2f} {m['digital104']['total'] / p:6.2f} {m['cmosOP']['total'] / p:6.3f} | "
               f"{m['digital']['cycles'] / r['p']['cycles']:7.2f} | " + " ".join(f"{(m['cmosOP']['total'] + r['rw'][h]) / p:7.2f}" for h in H))
-    # single-constant fit: RW per crossbar block = x; choose x so the FC and conv ranges best match the paper in log space
+    # single-constant fit on the paper's Fig. 12 image: RW per crossbar block = x, fitted (log least squares) to the blue read/write
+    # segment of every Base (mvm) bar tall enough to read (>= RW_MIN units); the segment x controls, so the other segments stay checks
+    fig12 = {(b["label"], b["bar"]): b for b in json.load(open(a.fig12))["bars"]}
+    pts = [(r, fig12[FIG12_LABEL[r["label"]], "Base (mvm)"]["segs"]["RW"]) for r in table if r["label"] in FIG12_LABEL]
+    pts = [(r, v) for r, v in pts if v >= RW_MIN]
+    x = math.exp(sum(math.log(v * 64 * r["p"]["total"] / r["blocks"]) for r, v in pts) / len(pts))
+    print(f"\nfit on paper Fig. 12 read/write segments ({len(pts)} bars >= {RW_MIN}): RW per 128x128 block = {x * 1e9:.1f} nJ = {x / rw1:.1f} x shipped crossbar rd+wr")
+    print("  " + "  ".join(f"{r['label']} {v:.2f}/{r['blocks'] * x / 64 / r['p']['total']:.2f}" for r, v in pts) + "   (paper / fit, units of PANTHER total)")
     def ranges(x, div=1):
         rat = [((r["m"]["cmosOP"]["total"] + r["blocks"] * x / div) / r["p"]["total"], r["fc"]) for r in table if r["label"] != "Conv2 C=64"]
         fcs, convs = [v for v, f in rat if f], [v for v, f in rat if not f]
         return min(fcs), max(fcs), min(convs), max(convs)
     target = (31.03, 54.21, 1.47, 31.56)
-    best = min((sum(math.log(u / t) ** 2 for u, t in zip(ranges(x), target)), x) for x in (rw1 * 2 ** (i / 64) for i in range(0, 64 * 14)))
-    x = best[1]
-    print(f"\nfit: RW per 128x128 block = {x * 1e9:.1f} nJ = {x / rw1:.1f} x shipped crossbar rd+wr (S x f; e.g. S=16 -> f={x / rw1 / 16:.2f})")
-    print("ranges  FC min/max, conv min/max:  fit " + " ".join(f"{v:.2f}" for v in ranges(x)) + "  | paper " + " ".join(map(str, target)))
+    print("hold-out Fig. 11 text (SGD, batch 1)  FC min/max, conv min/max:  ours " + " ".join(f"{v:.2f}" for v in ranges(x)) + "  | paper " + " ".join(map(str, target)))
     for h in H:
         print(f"        H S={h[0]:2d} f={h[1]:2d}: " + " ".join(f"{v:6.2f}" for v in ranges(h[0] * h[1] * rw1)))
-    print(f"hold-out Fig. 12 (RW / 64), fit:  FC {ranges(x, 64)[0]:.2f}-{ranges(x, 64)[1]:.2f}  conv {ranges(x, 64)[2]:.2f}-{ranges(x, 64)[3]:.2f}")
+    print(f"Fig. 12 (RW / 64), Base (mvm) totals:  FC {ranges(x, 64)[0]:.2f}-{ranges(x, 64)[1]:.2f}  conv {ranges(x, 64)[2]:.2f}-{ranges(x, 64)[3]:.2f}")
     om = [(r["opamvm"] + r["blocks"] * x / 64) / r["p"]["total"] for r in table if not r["fc"] and r["label"] != "Conv2 C=64"]
     print(f"                    opa/mvm, fit:  conv {min(om):.2f}-{max(om):.2f}")
     big = [r["m"]["cmosOP"]["total"] / r["p"]["total"] for r in table]

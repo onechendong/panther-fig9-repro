@@ -46,7 +46,7 @@ python fig9_pilot/plot_fig9.py RUNS_DIR fig9.png --float RUN_DIR_OF_FLOAT \
     --paper data/author_fig9/paper_fig9_digitized.json   # or --author DIR for the authors' raw logs
 ```
 
-`--paper` overlays the curves digitized from the paper's figure (`digitize_fig9.py`); `--author` overlays the authors' per-step logs from puma-tensorflow commit `9ff475e` (`extractedsimulationdata/`, removed at HEAD).
+`--paper` overlays the curves digitized from the paper's figure (`digitize_fig9.py`); `--author` overlays the authors' per-step logs from puma-tensorflow commit `9ff475e` (`extractedsimulationdata/`, removed at HEAD). Our saturation curves are drawn as an 8-point (4,000-step) moving mean (`--smooth`, 1 = raw): a logged value averages only ~6 samples of its 500-step window, at CRS phases that drift between windows, which shows up as a saw-tooth that the authors' per-step logs do not have. Accuracy is drawn as logged (full 500-step means).
 
 ### Result
 
@@ -59,7 +59,20 @@ Top-5 training accuracy at step 78,000, authors' log (`9ff475e`, 500-step mean) 
 | 5 | 98.6 / 98.7 | 98.3 / 98.4 | 88.4 / 88.5 | 47.2 / 46.5 |
 | 6 | 98.7 / 98.7 | 98.8 / 98.6 | 98.4 / 98.5 | 87.0 / 86.9 |
 
-Float baseline: Top-1 85.4 %, Top-5 98.7 %. Saturation after step 50k matches within 0.1 percentage points for 4/5/6 bits (3 bits: within 1.2). The one outlier, 4 bits at CRS 50,048, sits at a tipping point (the authors' run collapses near step 15k, ours does not); reruns with seeds 1 and 2 test whether it is seed variance.
+Float baseline: Top-1 85.4 %, Top-5 98.7 %. It is drawn in every accuracy panel; at CRS 50,048 it shows that 6 bits stop at 87 % because of the long CRS interval, not because of the model. Saturation after step 50k matches within 0.1 percentage points for 4/5/6 bits (3 bits: within 1.2).
+
+The one outlier, 4 bits at CRS 50,048, is a configuration at a tipping point; it agrees in kind (training fails, against 87 % for 6 bits), not in value. Three seeds of the same code, against the authors' run:
+
+| run | Top-5 @ 20k | @ 40k | @ 78k | Slice 0-3 saturation after 50k |
+|---|---|---|---|---|
+| authors (`9ff475e`) | 11.8 | 8.9 | 8.5 | 12.7 % |
+| seed 0 | 20.0 | 15.3 | 14.6 | 10.3 % |
+| seed 2 | 19.0 | 14.7 | 23.4 | 7.9 % |
+| seed 1 | 18.6 | 23.5 | 29.3 | 7.7 % |
+
+- The seed spread (14.6 - 29.3) is larger than any gap between us and the authors in the other 15 configurations (at most 0.7, Top-5 at 78k), so the code is not the cause.
+- Across the four runs, more saturation goes with lower accuracy. With 4 bits a slice holds few updates and CRS clears it only every 782 batches, so slices fill up between resolves; a saturated cell drops its share of the update, the weights learn less, and the next window saturates more. Small differences before step 20k are amplified.
+- The authors' run is the most saturated of the four and lies outside our three seeds. Whether it is an unlucky draw or an unpublished setting that raises saturation slightly cannot be told apart with three seeds.
 
 ## Fig. 11 / 12
 
@@ -67,20 +80,37 @@ Float baseline: Top-1 85.4 %, Top-5 98.7 %. Saturation after step 50k matches wi
 
 1. `fig11/toolchain.sh`: builds the PUMA compiler ([illinois-impact/puma-compiler](https://github.com/illinois-impact/puma-compiler) `7c72869`) and simulator ([Aayush-Ankit/puma-simulator](https://github.com/Aayush-Ankit/puma-simulator) `training` branch @ `244e5c7`) with a Python 2.7 env.
 2. `fig11/sim_mlp.sh`, `fig11/sim_conv.sh`, `fig11/sim_layers.sh`: simulate each layer of paper Table 4 with the authors' constant sets `panther`, `digital`, `cmosOP`, plus `digital104` (CMOS MVM energy at Fig. 1's 10.4x instead of the shipped 4.17x). Conv layers are simulated at batch 1, 2 (and 4, 16 as a check) and extrapolated linearly to the E x F output positions of Table 4. Each finished sim is saved to Drive at once (`save_one.sh`).
-3. `fig11/recompute.py`: recomputes energy from access counts x pJ per access, with three gates (recompute == simulator; `digital104` from `digital` counts == simulated; batch-linear extrapolation predicts batch 4/16 within 1 %), and fits the unpublished Base(mvm) serial read/write cost. `--no-leakage` gives dynamic energy only; `--json` writes the bars.
-4. `fig11/plot.py BARS.json fig11.png [--batch 64]`: the paper's layout; `--batch 64` amortizes the read/write over a mini-batch (Fig. 12).
+3. `fig11/recompute.py`: recomputes energy from access counts x pJ per access, with three gates (recompute == simulator; `digital104` from `digital` counts == simulated; batch-linear extrapolation predicts batch 4/16 within 1 %), and fits the unpublished Base(mvm) serial read/write cost to the paper's Fig. 12. `--no-leakage` gives dynamic energy only; `--json` writes the bars. Reads Drive by default; `--root data/fig11/sim` reads a local copy (Drive's on-demand download can stall a read).
+4. `fig11/digitize_fig12.py`: reads every bar of the paper's Fig. 12 image (`images/fig12.png`) segment by segment into `data/fig11/paper_fig12_digitized.json` (y from the 10 gridlines, residual 0.05 px; one pixel = 0.03 units; bars the paper cuts at 4.5 are flagged).
+5. `fig11/plot.py BARS.json fig11.png [--batch 64] [--paper data/fig11/paper_fig12_digitized.json]`: the paper's layout; `--batch 64` amortizes the read/write over a mini-batch (Fig. 12); `--paper` marks each bar's paper total.
+
+### How the unpublished parts are validated
+
+PANTHER and Base(digital) have no fitted parameter. Base(mvm) and Base(opa/mvm) have one, the serial read/write energy per 128 x 128 crossbar block, which the public configs do not contain. The paper's only per-bar data is the Fig. 12 image (the image printed as Fig. 11 is the same picture), so:
+
+1. Fit the constant on Fig. 12 alone, and only on the segment it controls: the blue read/write segments of the 10 Base(mvm) bars tall enough to read (>= 0.1). Result 3.08 uJ per block (106x the shipped crossbar read + write). 9 of the 10 segments land within 0.05 of the paper; Dense15 is 0.37 vs 0.48 (its Table 4 size differs from the authors' benchmark, below).
+2. Check every other Fig. 12 segment and total, which the fit does not touch.
+3. Draw Fig. 11 with the same constant and check it against the numbers the paper's text gives for Fig. 11 (SGD, batch 1), also not used in the fit.
 
 ### Result (dynamic energy, normalized to PANTHER)
 
-| Comparison | Ours | Paper |
-|---|---|---|
-| Base(digital), all layers | 7.00 - 8.07x | 7.01 - 8.02x |
-| Base(mvm), FC layers (SGD) | 32 - 43x (fitted, inferred) | 31.03 - 54.21x |
-| Base(mvm), conv layers (SGD) | 1.21 - 39x (fitted, inferred) | 1.47 - 31.56x |
-| Fig. 12, batch 64, FC / conv | 1.61 - 1.82x / 1.17 - 1.75x | 1.61 - 2.16x / 1.18 - 1.63x |
-| Batch 1,024 (read/write amortized) | 1.13 - 1.18x | ~1.18x |
+| Check | Ours | Paper | Used in fit |
+|---|---|---|---|
+| Fig. 12 read/write segments | within 0.05 for 9 of 10 bars | image | yes |
+| Fig. 12 Base(mvm) totals, MLP L1 / L2-4 | 2.20 / 1.67 | 2.15 / 1.58 | no |
+| Fig. 12 Base(mvm) totals, VGG conv | 1.17 - 1.62, each within 0.07 | 1.13 - 1.61 | no |
+| Fig. 12 Base(mvm) totals, VGG FC (Dense14-16) | 1.66 / 1.50 / 1.66 | 1.64 / 1.61 / 1.67 | no |
+| Fig. 12 Our Design segments | OPA within 0.03, MTVM 0.07, MVM 0.10 (first layers), Other 0.14 (MLP) | image | no |
+| Fig. 11 text, Base(digital), all layers | 7.00 - 8.05x | 7.01 - 8.02x | no |
+| Fig. 11 text, Base(mvm), FC layers | 32.5 - 54.8x (Dense15: 24.9x) | 31.03 - 54.21x | no |
+| Fig. 11 text, Base(mvm), conv layers | 1.30 - 30.4x | 1.47 - 31.56x | no |
+| Batch 1,024 | 1.15 - 1.21x; first layers 1.37 - 1.42x | ~1.18x | no |
 
-Base(digital) and PANTHER come straight from the simulator. The serial read/write cost behind Base(mvm) and Base(opa/mvm) is not in the public configs: one constant per 128 x 128 block (4.0 uJ, 138x the shipped crossbar read + write constants) is fitted to the paper's SGD ranges, and the Fig. 12 and batch-1,024 rows are checks it was not fitted to.
+Remaining differences:
+
+- Base(opa/mvm): the paper's OPA segment is larger than Base(mvm)'s in some conv layers (L1 +0.37, L10/L11 +0.20, L13 +0.82) and equal in the FC layers. Our hypothesis (CMOS OPA scaled by the 7.3 ReRAM/CMOS ratio) gives no such increase; the mechanism is not described in the paper and is unresolved.
+- Other segment: the paper's is larger in Base(digital) for the MLP and VGG L1-L5 (0.54 - 0.85 vs 0.08 - 0.25) and in Our Design for the MLP (0.20 vs 0.07). These Base(digital) bars are cut at 4.5 in the paper, so their totals cannot be checked; the 7 - 8x range from the text agrees.
+- First layers at batch 1,024 stay above ~1.18x: without MTVM, the read/write and CMOS OPA make up a larger share of the layer.
 
 ## Settings inferred, not stated by the authors
 
@@ -89,7 +119,8 @@ Reported as inferred and validated against the paper, never as the authors' sett
 - Fig. 9 uses the authors' saturation statistic (float16 tensor size, above).
 - Fig. 11 energies are dynamic only: with leakage, Dense15 (66 tiles) drops to 5.6x vs Base(digital), outside the paper's range; without, every layer falls inside it.
 - Base(digital) uses Fig. 1's 10.4x CMOS/ReRAM MVM energy ratio; the shipped constants use 4.17x and give only 3.3 - 3.6x.
-- Base(mvm) read/write: one fitted constant per crossbar block (above).
+- Base(mvm) read/write: one constant per crossbar block, fitted to the paper's Fig. 12 read/write segments (above).
+- First layer of each network (MLP L1, VGG L1) has no MTVM: there is no error to propagate to the input. The paper's Fig. 12 draws no MTVM there; the authors' single-layer benchmarks always run it, so `recompute.py` removes that segment (its buffer traffic stays in Other). This moves VGG L1 Base(mvm) from 1.17x to 1.37x (paper 1.30x) and MLP L1 to 2.20x (paper 2.15x).
 - Conv2 input channels C = 32 as Table 4 states (its weight size, 0.035 MB = 32 x 64 x 9 x 2 B, agrees), although VGG-16's Conv1 outputs 64.
 
 ## Discrepancies found in the paper

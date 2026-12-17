@@ -17,3 +17,5 @@ __pycache__/
 !data/
 !data/author_fig9/
 !data/author_fig9/paper_fig9_digitized.json
+!data/fig11/
+!data/fig11/paper_fig12_digitized.json

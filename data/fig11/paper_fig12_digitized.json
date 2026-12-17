@@ -1,0 +1,848 @@
+{
+ "image": "images/fig12.png",
+ "y0": 195.3257109945082,
+ "y_per_unit": 35.38587499137145,
+ "grid_residual_px": 0.05399475754707339,
+ "bars": [
+  {
+   "label": "MLP L1",
+   "bar": "Base (digital)",
+   "x": 135.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.848,
+    "OPA": 0.593,
+    "MTVM": 0.0,
+    "MVM": 3.052,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "MLP L1",
+   "bar": "Base (mvm)",
+   "x": 157.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.17,
+    "OPA": 0.593,
+    "MTVM": 0.0,
+    "MVM": 0.565,
+    "RW": 0.82
+   },
+   "total": 2.148
+  },
+  {
+   "label": "MLP L1",
+   "bar": "Our Design",
+   "x": 179.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.17,
+    "OPA": 0.17,
+    "MTVM": 0.0,
+    "MVM": 0.65,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "MLP L2",
+   "bar": "Base (digital)",
+   "x": 201.5,
+   "clipped": true,
+   "segs": {
+    "Other": 0.848,
+    "OPA": 0.339,
+    "MTVM": 3.306,
+    "MVM": 0.0,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "MLP L2",
+   "bar": "Base (mvm)",
+   "x": 223.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.17,
+    "OPA": 0.339,
+    "MTVM": 0.311,
+    "MVM": 0.311,
+    "RW": 0.452
+   },
+   "total": 1.583
+  },
+  {
+   "label": "MLP L2",
+   "bar": "Our Design",
+   "x": 245.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.198,
+    "OPA": 0.085,
+    "MTVM": 0.339,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "MLP L3",
+   "bar": "Base (digital)",
+   "x": 268.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.848,
+    "OPA": 0.339,
+    "MTVM": 3.306,
+    "MVM": 0.0,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "MLP L3",
+   "bar": "Base (mvm)",
+   "x": 290.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.17,
+    "OPA": 0.339,
+    "MTVM": 0.311,
+    "MVM": 0.311,
+    "RW": 0.452
+   },
+   "total": 1.583
+  },
+  {
+   "label": "MLP L3",
+   "bar": "Our Design",
+   "x": 312.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.198,
+    "OPA": 0.085,
+    "MTVM": 0.339,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "MLP L4",
+   "bar": "Base (digital)",
+   "x": 334.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.848,
+    "OPA": 0.339,
+    "MTVM": 3.306,
+    "MVM": 0.0,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "MLP L4",
+   "bar": "Base (mvm)",
+   "x": 356.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.17,
+    "OPA": 0.339,
+    "MTVM": 0.311,
+    "MVM": 0.311,
+    "RW": 0.452
+   },
+   "total": 1.583
+  },
+  {
+   "label": "MLP L4",
+   "bar": "Our Design",
+   "x": 378.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.198,
+    "OPA": 0.085,
+    "MTVM": 0.339,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L1",
+   "bar": "Base (digital)",
+   "x": 400.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.82,
+    "OPA": 0.565,
+    "MTVM": 0.0,
+    "MVM": 3.109,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L1",
+   "bar": "Base (mvm)",
+   "x": 422.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.226,
+    "OPA": 0.565,
+    "MTVM": 0.0,
+    "MVM": 0.509,
+    "RW": 0.0
+   },
+   "total": 1.3
+  },
+  {
+   "label": "VGG L1",
+   "bar": "Base (opa/mvm)",
+   "x": 444.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.198,
+    "OPA": 0.933,
+    "MTVM": 0.0,
+    "MVM": 0.509,
+    "RW": 0.0
+   },
+   "total": 1.639
+  },
+  {
+   "label": "VGG L1",
+   "bar": "Our Design",
+   "x": 466.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.226,
+    "OPA": 0.17,
+    "MTVM": 0.0,
+    "MVM": 0.593,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L2",
+   "bar": "Base (digital)",
+   "x": 488.5,
+   "clipped": true,
+   "segs": {
+    "Other": 0.537,
+    "OPA": 0.367,
+    "MTVM": 3.476,
+    "MVM": 0.113,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L2",
+   "bar": "Base (mvm)",
+   "x": 510.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.339,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.0
+   },
+   "total": 1.13
+  },
+  {
+   "label": "VGG L2",
+   "bar": "Base (opa/mvm)",
+   "x": 533.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.396,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.0
+   },
+   "total": 1.187
+  },
+  {
+   "label": "VGG L2",
+   "bar": "Our Design",
+   "x": 555.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.113,
+    "MTVM": 0.367,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L3",
+   "bar": "Base (digital)",
+   "x": 577.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.537,
+    "OPA": 0.367,
+    "MTVM": 3.476,
+    "MVM": 0.113,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L3",
+   "bar": "Base (mvm)",
+   "x": 599.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.339,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.0
+   },
+   "total": 1.13
+  },
+  {
+   "label": "VGG L3",
+   "bar": "Base (opa/mvm)",
+   "x": 621.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.396,
+    "MTVM": 0.311,
+    "MVM": 0.311,
+    "RW": 0.0
+   },
+   "total": 1.159
+  },
+  {
+   "label": "VGG L3",
+   "bar": "Our Design",
+   "x": 643.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.113,
+    "MTVM": 0.367,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L4",
+   "bar": "Base (digital)",
+   "x": 665.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.537,
+    "OPA": 0.367,
+    "MTVM": 3.476,
+    "MVM": 0.113,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L4",
+   "bar": "Base (mvm)",
+   "x": 687.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.339,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.0
+   },
+   "total": 1.13
+  },
+  {
+   "label": "VGG L4",
+   "bar": "Base (opa/mvm)",
+   "x": 709.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.367,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.0
+   },
+   "total": 1.159
+  },
+  {
+   "label": "VGG L4",
+   "bar": "Our Design",
+   "x": 731.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.113,
+    "MTVM": 0.367,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L5",
+   "bar": "Base (digital)",
+   "x": 753.5,
+   "clipped": true,
+   "segs": {
+    "Other": 0.537,
+    "OPA": 0.367,
+    "MTVM": 3.476,
+    "MVM": 0.113,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L5",
+   "bar": "Base (mvm)",
+   "x": 776.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.339,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.0
+   },
+   "total": 1.13
+  },
+  {
+   "label": "VGG L5",
+   "bar": "Base (opa/mvm)",
+   "x": 798.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.367,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.0
+   },
+   "total": 1.159
+  },
+  {
+   "label": "VGG L5",
+   "bar": "Our Design",
+   "x": 820.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.113,
+    "MTVM": 0.367,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L7",
+   "bar": "Base (digital)",
+   "x": 842.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.17,
+    "OPA": 0.367,
+    "MTVM": 3.561,
+    "MVM": 0.396,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L7",
+   "bar": "Base (mvm)",
+   "x": 864.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.085,
+    "OPA": 0.367,
+    "MTVM": 0.339,
+    "MVM": 0.339,
+    "RW": 0.028
+   },
+   "total": 1.159
+  },
+  {
+   "label": "VGG L7",
+   "bar": "Base (opa/mvm)",
+   "x": 886.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.085,
+    "OPA": 0.452,
+    "MTVM": 0.339,
+    "MVM": 0.339,
+    "RW": 0.028
+   },
+   "total": 1.243
+  },
+  {
+   "label": "VGG L7",
+   "bar": "Our Design",
+   "x": 908.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.113,
+    "OPA": 0.113,
+    "MTVM": 0.396,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L10",
+   "bar": "Base (digital)",
+   "x": 930.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.311,
+    "OPA": 0.367,
+    "MTVM": 3.419,
+    "MVM": 0.396,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L10",
+   "bar": "Base (mvm)",
+   "x": 952.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.339,
+    "MTVM": 0.339,
+    "MVM": 0.311,
+    "RW": 0.113
+   },
+   "total": 1.243
+  },
+  {
+   "label": "VGG L10",
+   "bar": "Base (opa/mvm)",
+   "x": 974.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.537,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.113
+   },
+   "total": 1.441
+  },
+  {
+   "label": "VGG L10",
+   "bar": "Our Design",
+   "x": 996.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.113,
+    "MTVM": 0.367,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L11",
+   "bar": "Base (digital)",
+   "x": 1019.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.311,
+    "OPA": 0.367,
+    "MTVM": 3.419,
+    "MVM": 0.396,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L11",
+   "bar": "Base (mvm)",
+   "x": 1041.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.339,
+    "MTVM": 0.339,
+    "MVM": 0.311,
+    "RW": 0.113
+   },
+   "total": 1.243
+  },
+  {
+   "label": "VGG L11",
+   "bar": "Base (opa/mvm)",
+   "x": 1063.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.537,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.113
+   },
+   "total": 1.441
+  },
+  {
+   "label": "VGG L11",
+   "bar": "Our Design",
+   "x": 1085.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.113,
+    "MTVM": 0.367,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L13",
+   "bar": "Base (digital)",
+   "x": 1107.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.311,
+    "OPA": 0.367,
+    "MTVM": 3.419,
+    "MVM": 0.396,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L13",
+   "bar": "Base (mvm)",
+   "x": 1129.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.339,
+    "MTVM": 0.339,
+    "MVM": 0.311,
+    "RW": 0.48
+   },
+   "total": 1.611
+  },
+  {
+   "label": "VGG L13",
+   "bar": "Base (opa/mvm)",
+   "x": 1151.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.17,
+    "OPA": 1.159,
+    "MTVM": 0.339,
+    "MVM": 0.311,
+    "RW": 0.452
+   },
+   "total": 2.43
+  },
+  {
+   "label": "VGG L13",
+   "bar": "Our Design",
+   "x": 1173.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.113,
+    "MTVM": 0.367,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L14",
+   "bar": "Base (digital)",
+   "x": 1195.5,
+   "clipped": true,
+   "segs": {
+    "Other": 0.085,
+    "OPA": 0.367,
+    "MTVM": 3.702,
+    "MVM": 0.339,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L14",
+   "bar": "Base (mvm)",
+   "x": 1217.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.085,
+    "OPA": 0.367,
+    "MTVM": 0.367,
+    "MVM": 0.339,
+    "RW": 0.48
+   },
+   "total": 1.639
+  },
+  {
+   "label": "VGG L14",
+   "bar": "Base (opa/mvm)",
+   "x": 1239.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.085,
+    "OPA": 0.367,
+    "MTVM": 0.367,
+    "MVM": 0.339,
+    "RW": 0.48
+   },
+   "total": 1.639
+  },
+  {
+   "label": "VGG L14",
+   "bar": "Our Design",
+   "x": 1262.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.085,
+    "OPA": 0.113,
+    "MTVM": 0.396,
+    "MVM": 0.396,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L15",
+   "bar": "Base (digital)",
+   "x": 1284.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.254,
+    "OPA": 0.367,
+    "MTVM": 3.504,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L15",
+   "bar": "Base (mvm)",
+   "x": 1306.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.339,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.48
+   },
+   "total": 1.611
+  },
+  {
+   "label": "VGG L15",
+   "bar": "Base (opa/mvm)",
+   "x": 1328.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.141,
+    "OPA": 0.339,
+    "MTVM": 0.311,
+    "MVM": 0.339,
+    "RW": 0.48
+   },
+   "total": 1.611
+  },
+  {
+   "label": "VGG L15",
+   "bar": "Our Design",
+   "x": 1350.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.17,
+    "OPA": 0.085,
+    "MTVM": 0.367,
+    "MVM": 0.367,
+    "RW": 0.0
+   },
+   "total": 0.989
+  },
+  {
+   "label": "VGG L16",
+   "bar": "Base (digital)",
+   "x": 1372.0,
+   "clipped": true,
+   "segs": {
+    "Other": 0.085,
+    "OPA": 0.367,
+    "MTVM": 3.759,
+    "MVM": 0.283,
+    "RW": 0.0
+   },
+   "total": 4.493
+  },
+  {
+   "label": "VGG L16",
+   "bar": "Base (mvm)",
+   "x": 1394.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.057,
+    "OPA": 0.424,
+    "MTVM": 0.339,
+    "MVM": 0.339,
+    "RW": 0.509
+   },
+   "total": 1.667
+  },
+  {
+   "label": "VGG L16",
+   "bar": "Base (opa/mvm)",
+   "x": 1416.0,
+   "clipped": false,
+   "segs": {
+    "Other": 0.057,
+    "OPA": 0.424,
+    "MTVM": 0.339,
+    "MVM": 0.339,
+    "RW": 0.509
+   },
+   "total": 1.667
+  },
+  {
+   "label": "VGG L16",
+   "bar": "Our Design",
+   "x": 1438.5,
+   "clipped": false,
+   "segs": {
+    "Other": 0.085,
+    "OPA": 0.113,
+    "MTVM": 0.396,
+    "MVM": 0.396,
+    "RW": 0.0
+   },
+   "total": 0.989
+  }
+ ]
+}
