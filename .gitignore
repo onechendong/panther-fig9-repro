@@ -19,3 +19,5 @@ __pycache__/
 !data/author_fig9/paper_fig9_digitized.json
 !data/fig11/
 !data/fig11/paper_fig12_digitized.json
+!data/endurance/
+!data/endurance/writes_b5_crs1024.json

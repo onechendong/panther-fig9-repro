@@ -1,0 +1,80 @@
+{
+ "step": 78200,
+ "update_steps": 78200,
+ "crs_events": 4887,
+ "cells_per_slice": 34019364,
+ "slices": [
+  {
+   "upd_written_per_batch": 0.7362403059498116,
+   "upd_mag_per_batch": 0.04660063292469014,
+   "crs_written_per_event": 0.9469566135710759,
+   "writes_per_cell_mean": 62201.76889579711,
+   "writes_p99": 63250,
+   "writes_p999": 63348,
+   "writes_max": 73258
+  },
+  {
+   "upd_written_per_batch": 0.679338702262632,
+   "upd_mag_per_batch": 0.041818240622766026,
+   "crs_written_per_event": 0.9403695320753104,
+   "writes_per_cell_mean": 57719.872420189866,
+   "writes_p99": 62994,
+   "writes_p999": 63128,
+   "writes_max": 73355
+  },
+  {
+   "upd_written_per_batch": 0.5353181267405878,
+   "upd_mag_per_batch": 0.03109217321924021,
+   "crs_written_per_event": 0.9147155965070223,
+   "writes_per_cell_mean": 46332.09263124378,
+   "writes_p99": 62581,
+   "writes_p999": 62802,
+   "writes_max": 73338
+  },
+  {
+   "upd_written_per_batch": 0.3176390389191586,
+   "upd_mag_per_batch": 0.017346296600225457,
+   "crs_written_per_event": 0.8333145483374815,
+   "writes_per_cell_mean": 28911.781041203474,
+   "writes_p99": 61143,
+   "writes_p999": 61969,
+   "writes_max": 73344
+  },
+  {
+   "upd_written_per_batch": 0.1272318989690665,
+   "upd_mag_per_batch": 0.006028573583815278,
+   "crs_written_per_event": 0.5072844197195119,
+   "writes_per_cell_mean": 12428.633458550254,
+   "writes_p99": 55089,
+   "writes_p999": 58815,
+   "writes_max": 73298
+  },
+  {
+   "upd_written_per_batch": 0.016999485687981264,
+   "upd_mag_per_batch": 0.0006807653999187974,
+   "crs_written_per_event": 0.1554934101165095,
+   "writes_per_cell_mean": 2089.2560760395168,
+   "writes_p99": 22954,
+   "writes_p999": 41700,
+   "writes_max": 73220
+  },
+  {
+   "upd_written_per_batch": 0.000944524291076154,
+   "upd_mag_per_batch": 3.974977046357693e-05,
+   "crs_written_per_event": 0.02531977499966563,
+   "writes_per_cell_mean": 197.59953998552118,
+   "writes_p99": 1219,
+   "writes_p999": 10184,
+   "writes_max": 73001
+  },
+  {
+   "upd_written_per_batch": 8.370093524147614e-05,
+   "upd_mag_per_batch": 4.218129130555721e-06,
+   "crs_written_per_event": 0.005402177143956959,
+   "writes_per_cell_mean": 32.945852838401095,
+   "writes_p99": 121,
+   "writes_p999": 623,
+   "writes_max": 72304
+  }
+ ]
+}

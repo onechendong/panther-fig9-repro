@@ -5,8 +5,9 @@ Reproduction of the training-accuracy and energy results of *PANTHER: A Programm
 | Paper result | What is reproduced | Where |
 |---|---|---|
 | Fig. 9: bit-sliced weights, saturation and Top-5 accuracy vs CRS interval | all 16 runs (3/4/5/6 bits per slice x CRS every 64/1,024/4,096/50,048 examples) + float baseline, VGG-16 / CIFAR-100, 78,200 steps | `fig9_pilot/` |
-| Sec. 7.8: ReRAM endurance (paper assumes 5 % conductance change per batch) | measured per-slice cell writes during a full 5-bit, CRS 1,024 run | `fig9_pilot/count_writes.py` |
+| Sec. 7.8: ReRAM endurance (paper assumes 5 % conductance change per batch) | measured per-slice cell writes during a full 5-bit, CRS 1,024 run | `fig9_pilot/count_writes.py`, `fig9_pilot/plot_endurance.py` |
 | Fig. 11 / 12: per-layer energy vs Base(digital), Base(mvm), Base(opa/mvm) | PUMA simulator runs for every Table 4 layer, recomputed and plotted | `fig11/` |
+| Fig. 14(b): energy-efficiency ratio of Variant #2 / #3 vs batch size | the curve's form (1 + c / batch) and its constant, against our constants | `fig11/fig14b.py` |
 
 ## Layout
 
@@ -16,6 +17,8 @@ fig11/        PUMA compiler + simulator pipeline (Colab CPU), energy recompute, 
 colab_resume.sh   start or resume the current Colab job after a runtime is recycled
 puma_repro/   early Docker attempt at the PUMA MLP simulation (kept for reference)
 data/author_fig9/paper_fig9_digitized.json   the paper's Fig. 9 curves digitized from the figure
+data/fig11/paper_fig12_digitized.json        the paper's Fig. 12 bars digitized from the figure
+data/endurance/writes_b5_crs1024.json       per-slice cell-write counts of the full 5-bit, CRS 1,024 run
 ```
 
 ## Fig. 9
@@ -111,6 +114,25 @@ Remaining differences:
 - Base(opa/mvm): the paper's OPA segment is larger than Base(mvm)'s in some conv layers (L1 +0.37, L10/L11 +0.20, L13 +0.82) and equal in the FC layers. Our hypothesis (CMOS OPA scaled by the 7.3 ReRAM/CMOS ratio) gives no such increase; the mechanism is not described in the paper and is unresolved.
 - Other segment: the paper's is larger in Base(digital) for the MLP and VGG L1-L5 (0.54 - 0.85 vs 0.08 - 0.25) and in Our Design for the MLP (0.20 vs 0.07). These Base(digital) bars are cut at 4.5 in the paper, so their totals cannot be checked; the 7 - 8x range from the text agrees.
 - First layers at batch 1,024 stay above ~1.18x: without MTVM, the read/write and CMOS OPA make up a larger share of the layer.
+
+## Sec. 7.8: endurance
+
+`fig9_pilot/count_writes.py` trains exactly like `train_author.py` and counts, per slice, every cell whose digit changes (updates and carry resolution). The full 5-bit, CRS 1,024 run reproduces the training log of the plain run row for row (all 157 logged rows equal except wall time). `fig9_pilot/plot_endurance.py` turns the counts into a lifetime under the paper's workload (endurance 1e9 writes; 1,000 trainings a year x 100 epochs x 1M examples, batch 64; lifetime halved for failed trainings):
+
+| slice (0 = LSB) | 0 | 1 | 2 | 3 | 4 | 5 | 6-7 |
+|---|---|---|---|---|---|---|---|
+| mean conductance change per batch | 4.66 % | 4.18 % | 3.11 % | 1.74 % | 0.60 % | 0.07 % | < 0.01 % |
+| cells written per batch (incl. CRS) | 80 % | 74 % | 59 % | 37 % | 16 % | 2.7 % | < 0.3 % |
+| lifetime, wear = conductance change (paper's rule) | 6.9 y | 7.7 y | 10.3 y | 18 y | 53 y | 470 y | > 8,000 y |
+| lifetime, every write is one cycle | 0.40 y | 0.43 y | 0.54 y | 0.87 y | 2.0 y | 12 y | > 120 y |
+
+- The paper's 5 % per batch matches the most-written slice (4.66 %), and its rule gives 6.9 years against the paper's "about 6".
+- If every write costs one endurance cycle, slices 0-3 last under a year: the low slices the paper flags as the weak point ("redundancy in low slices") limit the chip. The paper's rule, wear in proportion to the conductance change, is its assumption; it gives no source for it.
+- The run uses the authors' public setting (5 bits in every slice); the paper's text slices 32-bit weights as 44466555.
+
+## Fig. 14(b): Variant #2 vs #3 energy
+
+`fig11/fig14b.py` digitizes the paper's Fig. 14(b). The curve is 1 + c / batch with c = 2,273 at all eight batch sizes from 64 to 8,192 (each point's c within 2,240 - 2,318): Variant #3 pays one commit per batch (read the third crossbar copy, write the two working copies) worth about 2,273 examples of outer-product updates. Our constants predict a smaller c: OPA per example per 128 x 128 block from the simulator (11.37 nJ) and the read/write constant fitted to Fig. 12 (3,083 nJ per block) give c = 271 (one read + write) or 542 (two writes), 8.4x or 4.2x below the paper. The form is reproduced; the commit cost is not, and the paper does not state it. Fig. 14(a) (storage density) and Fig. 13 (execution time per phase) are not reproduced: they need an area model and a per-phase cycle count that the public simulator does not report.
 
 ## Settings inferred, not stated by the authors
 
